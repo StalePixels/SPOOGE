@@ -28,6 +28,25 @@ Put `build/debug/mygame.nex` and `GAME.TAP` in one folder on the SD card, and st
 
 The game holds copies of all the code and tools, so you can change any of it, and a later version of SPO/OGE does not change your game.
 
+## Let an agent do it
+
+[`skills/spooge`](skills/spooge/SKILL.md) is a skill for Claude Code. It takes a game from its original file to a finished enhanced game: the map of the original, the code, the graphics, the sprites, the frame rate and the sound.
+
+Install it for all your projects from the folder of SPO/OGE:
+
+```
+mkdir -p ~/.claude/skills
+ln -s "$PWD/skills/spooge" ~/.claude/skills/spooge
+```
+
+Then start Claude Code in the folder that has your original file, and type:
+
+```
+/spooge mygame GAME.TAP path/to/project
+```
+
+The first word is the name of the program. The second is the name of the original file. The third is the folder of the project, which must be new or empty. Put quotes around a name with spaces. To go on with the work in a later session, type the same line again.
+
 ## Documentation
 
 Read these in order for a first game:

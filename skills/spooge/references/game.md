@@ -1,0 +1,47 @@
+# Write the game
+
+Write from `docs/map.md`. Go back to the original's code only when the map has a hole, and then fill the hole in the map.
+
+## Order of work
+
+1. Draw one screen of the game from the loaded data, with pictures as they are.
+2. Let the player's thing move under the original's controls.
+3. Add the rules one at a time, each with its numbers from the map.
+4. Add title, menus, panel, scores, levels and endings.
+5. Compare with the original, and correct.
+
+Build and run after each step.
+
+## Files
+
+- Main memory has what must always be there: the loop, the shared state, the interrupt handler, and what changes MMU slots. Rules, drawing, sound and menus each have a bank.
+- Keep the rules apart from the drawing, in other files. The rules change the state and never the screen. The drawing reads the state and never changes it. Part 6 needs this, and so does every test.
+- Give state variables plain names that are not `static` when a test must read them. The link map then has their addresses.
+- Data that differs from level to level comes from the original's tables. The code has no table of its own for what the file already has.
+- Write no text of the original in a source file. Print it from the loaded data. UrbanUpstart's `src/game/lit.c` takes strings by their line and place in the BASIC program.
+
+An address in the original's data becomes a pointer with one macro for each region, as `ORIG_STAGE` and `ORIG_COMMON` do in ChaseHQ's `src/game/game.h`.
+
+If the data is changed in place on the disk, put your own function around `load_group` that undoes it. ChaseHQ's `src/chase/` has one, and shows how to make the pictures again after that. If data is packed, load it to spare pages, then unpack it to where the game reads it.
+
+## Time
+
+The original does its work once a pass, at a rate that its own speed sets. Keep that rate, whatever the Next can do.
+
+- A **step** is one fiftieth of a second. A **pass** is a fixed number of steps, from the map.
+- Decisions happen once a pass, by the original's rules: collisions, scores, random numbers, what an enemy does next.
+- Movement is spread over the steps of the pass. The sum over a pass is the original's exactly, so carry the remainder.
+- Count frames in the interrupt. Before each picture, run as many steps as frames have gone by, up to a small limit. When a picture takes too long, the game stays on time.
+- At 60 Hz, use a fraction of a step for each frame, with its remainder.
+
+If the original's movement is itself the look of the game, such as whole character cells in a puzzle, keep it.
+
+## Compare with the original
+
+Choose by what the game is. Do the strongest one that you can.
+
+- **Same input, same state.** Give both programs the same keys and the same random seed, the original in an emulator of its own machine. At fixed points, compare what the player and the rules can see: position, score, lives, flags, text. UrbanUpstart does this for each command of whole games, with `test/play.py`, `test/original.lua` and `test/ours.lua`.
+- **Same formula, same table.** For an action game, take each formula of the map and compare the results of your C code with values that you work out in Python, over the whole range of the input.
+- **Same time.** Measure how long the original takes for a fixed thing, such as one level of the clock, a jump or a scripted scene. Yours takes the same.
+
+Correct a difference where it starts. Keep a fault of the original, and write in a comment that it is one.

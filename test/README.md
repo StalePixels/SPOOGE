@@ -1,0 +1,60 @@
+# Tests
+
+```
+test/run.py              every job
+test/run.py damage       one job, or more
+```
+
+`run.py` makes games with `spooge.py`, builds them with `make`, and runs them in the emulator with pinesy-harness. A job prints the checks that failed. The exit status is 0 only when every check passed. You need Docker, and Python 3.9 or later.
+
+Set these variables. `run.py` stops and names the one that is missing.
+
+| Variable | What it is |
+|---|---|
+| `PINESY_HARNESS` | the folder of pinesy-harness |
+| `SPOOGE_RUNS` | the originals (`files/`), the games (`games/`), and the results of each job (`jobs/NAME/`, with every check in `checks.txt`) |
+| `PINESY_HARNESS_IMAGES` | the clones of the SD card. A job deletes its clone when it ends |
+| `SPOOGE_LIVE_DSK`, `SPOOGE_LIVE_TAP` | for `live` only: the original files `Chase HQ.dsk` and `URBANUPS.TAP` on this computer |
+
+Every run looks at the title, the colours and the two credit lines. No check uses a screenshot.
+
+## Jobs
+
+| Job | What it checks |
+|---|---|
+| `generator` | `spooge.py` refuses a wrong name, a path, too many files, or a missing file, for `new` and for `add`. It leaves nothing behind and does not change `game.cfg`. The size and the CRC32 in `game.cfg`. The default server. The network code is in a game with a download only. |
+| `live` | Two real files, a disk image and a tape, from the public NBN server: each is the same as the file on this computer. Layer 2 has the loading screen of the tape. The second run does not connect. |
+| `own` | A game as `spooge.py` makes it, with no download. The file is missing, too short, too long, or has a wrong byte: the error names it, ENTER checks again, and the file does not change. With the right file the game starts. |
+| `keep` | The same wrong files in a game with an `nbn_path`. The game never connects. |
+| `first` | The first run downloads the file. The second run, on the same card, does not connect. |
+| `damage` | A block with a wrong checksum: the bar goes back to the start of the block, moves again and ends full. The link closes inside a block: the error, then ENTER downloads the whole file. |
+| `damaged` | A block that is damaged on every try. |
+| `badcrc` | The server's file has the right size and a wrong byte. It never gets its name, and no TMP file stays. |
+| `power` | The machine stops during a download. The next run, on the same card, downloads again. |
+| `uart1` | UART 1 is selected before the start, and there is an old TMP file longer than the download. |
+| `refused`, `noserver`, `nomodule` | The server refuses, nothing listens on the port, there is no WiFi module. |
+| `othersize` | The server's file has another size than `game.cfg`. The download does not begin. |
+| `full` | The card has room for a part of the file only. |
+| `appears` | The file is on the card when its own download ends. It stays as it is, right or wrong, and the TMP file goes. |
+| `loose` | An empty `size` and an empty `crc32` each turn off their own check only. |
+| `four` | Four files, two of them downloads, one of those a disk image. Then the operations below, with no masks and the loading screen in two pieces. |
+| `art-disk` | The operations with a mask for every picture, and the loading screen in two pieces in the disk image. |
+| `art-tape`, `blank-tape` | The operations with and without masks, and the loading screen in one piece in the TAP. |
+
+The operations are reads from every file, over the ends of pages, and `load_group`, `pictures_again`, `pic_get` and `load_palette` for two groups from two files. The checks compare the RAM, the Layer 2 bytes and the hardware palette with the bytes of the originals and with what the tools of the game say.
+
+`live` downloads from the default server of `game.cfg`, and compares with the files in `SPOOGE_LIVE_DSK` and `SPOOGE_LIVE_TAP`.
+
+## Files
+
+`data.py` writes the synthetic original files, the tables of pictures, a PNG for every picture, and the operations with the bytes that they must leave.
+
+`main.c` is `src/main.c` of the games with pictures: the start-up, then the operations in `OPS.BIN`.
+
+`nbnserver.py` is the server, with faults on request. Each job has its own, on a free port. `run.py` writes the port into the NEX in place of the one in `game.cfg`.
+
+`probe.lua` runs in the emulator. It writes what the start-up shows to `events.txt`, presses ENTER, and saves the memory. It finds the program's variables through the link map. It stops the machine when its steps are complete.
+
+`full` marks the free clusters of its card as bad. In `appears` the NEX looks for another name at first, and the probe changes the name in memory during the download.
+
+Runs with a network keep the speed of the machine, and at most 8 emulators run at a time.

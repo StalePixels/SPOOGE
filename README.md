@@ -6,9 +6,9 @@ The program that you get finds the original game's files on the SD card, or down
 
 The program is in C for z88dk, on the framework [Git Init to Games Hit](https://github.com/StalePixels/gitinit2gameshit).
 
-## Get it
+## Start
 
-You need git, make, Python 3.9 or later, and Docker for the builds. Clone this repository, or unpack its zip, then run `make` once. It gets the framework.
+You need git, make, Python 3.9 or later, and Docker for the builds.
 
 ```
 git clone https://github.com/StalePixels/SPOOGE.git
@@ -16,7 +16,7 @@ cd SPOOGE
 make
 ```
 
-## Make a game
+Then go to the folder that has your original file, here `GAME.TAP`:
 
 ```
 path/to/SPOOGE/spooge.py new mygame GAME.TAP
@@ -24,17 +24,23 @@ cd mygame
 make
 ```
 
-`new` makes the folder `mygame` in the current folder, as a git repository with the framework as its only submodule. The name has letters, digits and `_`, and starts with a letter. Put one to four original files in the current folder and give their names, not their paths. A file has the same name on the SD card and on the server. `new` copies each file to `mygame/original/`, which git ignores, and writes its size and CRC32 in `game.cfg`. If a file is missing, `new` stops and makes nothing.
+Put `build/debug/mygame.nex` and `GAME.TAP` in one folder on the SD card, and start the NEX.
 
-`make` builds `build/debug/mygame.nex`. Put it on the SD card in one folder with the original files, under the same names.
+The game holds copies of all the code and tools, so you can change any of it, and a later version of SPO/OGE does not change your game.
 
-In the folder of a game, `spooge.py add FILENAME` adds another original file. Put the file in `original/` first. `add` writes its size and CRC32 in `game.cfg`. If the file is missing, `add` stops and changes nothing.
+## Documentation
 
-## Then
+Read these in order for a first game:
 
-Open `game.cfg`. It has the title, the colours, the place of the loading screen in the original, and in `nbn_path` the folder of each file on the server. With no `nbn_path` there is no download: the player puts the file on the card. The program never overwrites a file that is on the card.
-
-`gfx/README.md` in the game describes the pictures and the masks. The game holds copies of all the code and tools, so you can change any of it, and a later version of SPO/OGE does not change your game.
+1. [Start a game](docs/start.md): get SPO/OGE, make a game from one or more original files, and run it.
+2. [game.cfg](docs/game-cfg.md): every setting, and the download.
+3. [What the player sees](docs/start-up.md): the start-up, and the cause of each error.
+4. [The loading screen](docs/loading-screen.md): find it in a TAP or a DSK.
+5. [Pictures](docs/pictures.md): take one from the original, colour it, and build it in. The reference is [gfx/README.md](template/gfx/README.md).
+6. [In the game](docs/game-code.md): where your code goes, and the calls that load and read.
+7. [Memory](docs/memory.md): the page plan, more banks, and 2 MB.
+8. [Data of your own](docs/own-data.md): data that stays in the NEX until the game needs it.
+9. [Build and share](docs/building.md): debug and release, and what goes on the card.
 
 ## Licence
 

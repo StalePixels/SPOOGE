@@ -5,6 +5,7 @@ A generator of ZX Spectrum Next projects that enhance a classic game. Everything
 | Path | What it is |
 |---|---|
 | `spooge.py` | the generator: `new` and `add` |
+| `docs/` | how to use SPO/OGE, for the person who makes a game. `README.md` has the order |
 | `Makefile` | gets the framework, in a clone or in an unpacked zip |
 | `template/src/` | the C code of a game: start-up in page `boot`, the original's files and pictures in page `disk` |
 | `template/tools/` | `config.py` for `game.cfg`, `pack.py` and `pictures.py` for `gfx/pictures.json`, `masks.py` for the masks |

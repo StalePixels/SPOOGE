@@ -16,10 +16,12 @@ You take a game that somebody played on a 48K or 128K Spectrum and make it a pro
 
 ## What an enhancer is
 
+**Reuse everything that you can, and write code only for what you cannot reuse. Do not redo it all in C: that is the wrong idea.** Pictures, levels, tables, texts, tunes and sounds come out of the player's file as they are. The start-up, the download, the masks and the loading come from SPO/OGE, and the drawing, sprites, DMA and sound calls from the framework. What is left for you is the engine that joins them.
+
 - **It is nothing without the player's own file.** The graphics, levels, texts, tunes and sounds are read from that file at run time. Without it, the program stops at its start-up screen.
 - **What you publish is your own work**: an engine, and masks and pictures that you drew. Nothing of the original is in it.
 - **It is not the original converted to C.** Never take the original's routines and turn them into C or assembly one after the other. Learn what the game does, write that down in the map, and build an engine from the map for the Next's own hardware: sprites, Layer 2, DMA, the copper, 2 MB of RAM.
-- **C is a tool, not the aim.** Use C, assembly or both, as each part needs. Assembly is as welcome as C.
+- **C is optional.** Use C, assembly or both, as each part needs.
 - **It plays the same game**, by the same rules, because that is what the player's file holds. The enhancement is how it looks, sounds and moves.
 
 Do all nine parts below, in order, to the end. A part is finished when its **Finished** line is true, and not before.

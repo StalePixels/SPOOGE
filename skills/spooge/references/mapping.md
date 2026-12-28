@@ -63,7 +63,7 @@ The first address is the one after the move, where the game runs. It is also `fi
 
 ### When the data is scrambled
 
-Later versions of Speedlock and other protections change the data. SPO/OGE still reads it as it is in the file, and the game undoes it after the read, with C code of its own. Find the method in the loader: the key, how the key changes, and the order of the bytes. Write it in Python first. Then load the original in an emulator of its own machine, stop it when the load is complete, and compare its memory with your result.
+Later versions of Speedlock and other protections change the data. SPO/OGE still reads it as it is in the file, and the game undoes it after the read, with code of its own. Find the method in the loader: the key, how the key changes, and the order of the bytes. Write it in Python first. Then load the original in an emulator of its own machine, stop it when the load is complete, and compare its memory with your result.
 
 - **Each byte changed in its place, such as an XOR:** a picture stays in `gfx/pictures.json`. `tools/masks.py` makes its mask from the bytes in the file, so it needs no code. With no mask it looks scrambled, and so does the loading screen. Other data needs the game's step. `SPOOGE/docs/game-code.md`, "Data that is not ready to use", has the rules, and what `pictures_again` then needs.
 - **Bytes packed or put in another order:** the table cannot describe the picture. The mask is then made from the bytes after the game's own step: see "When the table cannot describe a picture" in [pictures.md](pictures.md). Leave `place` empty for such a loading screen, and let the game show it.

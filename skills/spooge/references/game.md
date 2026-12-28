@@ -1,6 +1,6 @@
-# Write the game
+# The engine
 
-Write from `docs/map.md`. Go back to the original's code only when the map has a hole, and then fill the hole in the map.
+Build it from `docs/map.md`, for the Next, and not from the original's routines. Use C, assembly or both. Go back to the original's code only when the map has a hole, and then fill the hole in the map.
 
 ## Order of work
 
@@ -41,7 +41,7 @@ If the original's movement is itself the look of the game, such as whole charact
 Choose by what the game is. Do the strongest one that you can.
 
 - **Same input, same state.** Give both programs the same keys and the same random seed, the original in an emulator of its own machine. At fixed points, compare what the player and the rules can see: position, score, lives, flags, text. UrbanUpstart does this for each command of whole games, with `test/play.py`, `test/original.lua` and `test/ours.lua`.
-- **Same formula, same table.** For an action game, take each formula of the map and compare the results of your C code with values that you work out in Python, over the whole range of the input.
+- **Same formula, same table.** For an action game, take each formula of the map and compare the results of your code with values that you work out in Python, over the whole range of the input.
 - **Same time.** Measure how long the original takes for a fixed thing, such as one level of the clock, a jump or a scripted scene. Yours takes the same.
 
 Correct a difference where it starts. Keep a fault of the original, and write in a comment that it is one.

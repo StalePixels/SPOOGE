@@ -12,7 +12,15 @@ disable-model-invocation: true
 - Original file, FILENAME: `$file`
 - Project folder: `$dir`
 
-You take a game that somebody played on a 48K or 128K Spectrum and make it a program of its own for the ZX Spectrum Next. The player gets the same game, with 256-colour pictures, hardware sprites and a full frame rate. SPO/OGE makes the start of the program: it finds the player's original file, checks it, shows its loading screen, and reads bytes from it. You write the rest.
+You take a game that somebody played on a 48K or 128K Spectrum and make it a program of its own for the ZX Spectrum Next. The player gets the same game, with 256-colour pictures, hardware sprites and a full frame rate. SPO/OGE makes the start of the program: it finds the player's original file, checks it, shows its loading screen, and reads bytes from it. You write the engine that plays that file on the Next.
+
+## What an enhancer is
+
+- **It is nothing without the player's own file.** The graphics, levels, texts, tunes and sounds are read from that file at run time. Without it, the program stops at its start-up screen.
+- **What you publish is your own work**: an engine, and masks and pictures that you drew. Nothing of the original is in it.
+- **It is not the original converted to C.** Never take the original's routines and turn them into C or assembly one after the other. Learn what the game does, write that down in the map, and build an engine from the map for the Next's own hardware: sprites, Layer 2, DMA, the copper, 2 MB of RAM.
+- **C is a tool, not the aim.** Use C, assembly or both, as each part needs. Assembly is as welcome as C.
+- **It plays the same game**, by the same rules, because that is what the player's file holds. The enhancement is how it looks, sounds and moves.
 
 Do all nine parts below, in order, to the end. A part is finished when its **Finished** line is true, and not before.
 
@@ -29,7 +37,7 @@ If `dir` has a `PROGRESS.md`, an earlier session started this work. Read that fi
 ## Rules
 
 1. **Nothing of the original goes into git, the NEX or a release.** No code, data, text or picture made from it, and no text of it in a comment. The game reads all of that from the player's own file at run time.
-2. **The game never runs the original's code.** You read that code to learn the rules, and write the rules in C.
+2. **The game never runs the original's code.** You read that code to learn what the game does. The engine is your own, in C or assembly, and is not a translation of it.
 3. **The same game.** Same rules, timing, controls, names, texts and faults. Add and change nothing that the user did not ask for.
 4. **SPO/OGE reads, and the game handles what was read.** What only this game needs, such as unpacking, is code of this game. Leave `src/boot/`, `src/disk/`, `src/spooge.h`, `spooge.mk`, `tools/config.py`, `tools/pack.py`, `tools/pictures.py` and `tools/masks.py` as they are. `make` writes `src/config.h`, `src/disk/pics.h` and `src/disk/regions.h`.
 5. **Look before you write.** Search `src/disk/disk.h` and the framework's docs for a function before you write a routine.
@@ -92,9 +100,9 @@ Read [references/mapping.md](references/mapping.md). Find and decode every pictu
 
 **Finished:** the check decodes every item and has no error. It names every byte of the original file that is in no item, and `docs/map.md` says for each such range what it is or that it is unknown. You have looked at every decoded picture. `docs/map.md` has the rules of the game with enough detail to write the game from it alone.
 
-## 3. Write the game
+## 3. The engine
 
-Read [references/game.md](references/game.md) and `SPOOGE/docs/game-code.md`. Write the whole game in C, with the original's pictures as they are, in black and white or in the original's colours. No masks yet.
+Read [references/game.md](references/game.md) and `SPOOGE/docs/game-code.md`. Build the engine from the map, in C, assembly or both. It plays the player's file from the title to the end, with the original's pictures as they are, in black and white or in the original's colours. No masks yet.
 
 **Finished:** the player can go from the title through every level, screen and ending, and back to the title, with the original's controls, scores and timing. A comparison with the original, as `game.md` describes, finds no difference that you cannot explain.
 

@@ -4,7 +4,7 @@ The data of every sound comes from the player's file. The player code is yours. 
 
 ## AY music
 
-Write a player in C for the original's own music format. It reads the original's patterns, envelopes and note table from RAM, and runs once for each interrupt of the original, which is 50 times a second. ChaseHQ's `src/game/tune.c` is one.
+Write a player for the original's own music format. It reads the original's patterns, envelopes and note table from RAM, and runs once for each interrupt of the original, which is 50 times a second. ChaseHQ's `src/game/tune.c` is one.
 
 At 60 Hz, keep the 50 a second with a fraction, or the music is too fast.
 

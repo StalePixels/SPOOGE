@@ -1,6 +1,6 @@
 # Start a game
 
-This page goes from nothing to a program that runs on the Next and checks your original file. You need a file of the original game, such as a TAP or a DSK.
+This page goes from nothing to a program that runs on the Next and checks your original file. You need a file of the original game, such as a TAP, a DSK or a .z80 snapshot.
 
 ## What you need
 

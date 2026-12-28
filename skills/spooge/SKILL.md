@@ -1,6 +1,6 @@
 ---
 name: spooge
-description: Turn a classic ZX Spectrum game, from its tape or disk file, into a finished enhanced game for the ZX Spectrum Next with SPO/OGE.
+description: Turn a classic ZX Spectrum game, from its tape, disk or .z80 file, into a finished enhanced game for the ZX Spectrum Next with SPO/OGE.
 argument-hint: "[name] [file] [dir]"
 arguments: [name, file, dir]
 disable-model-invocation: true
@@ -27,7 +27,7 @@ Do all nine parts below, in order, to the end. A part is finished when its **Fin
 ## The arguments
 
 - **name** has letters, digits and `_`, and starts with a letter.
-- **file** is the bare name of a file in the folder where this session started. If it is a path, or the file is not there, stop and say so. If it is a zip, stop and ask for the tape or disk file that is inside.
+- **file** is the bare name of a file in the folder where this session started. If it is a path, or the file is not there, stop and say so. If it is a zip, stop and ask for the tape, disk or snapshot file that is inside. If it is a `.z80`, read "Snapshots" in [references/mapping.md](references/mapping.md) first: a tape or disk of the same game is better.
 - **dir** is the folder of the finished project. It must be new or empty. The project is `dir` itself, not a folder in it.
 
 When one is empty above, ask for everything that is missing in one question. After that, ask only about a choice that changes what the player gets and that neither the original nor these files settle.
@@ -39,7 +39,7 @@ If `dir` has a `PROGRESS.md`, an earlier session started this work. Read that fi
 1. **Nothing of the original goes into git, the NEX or a release.** No code, data, text or picture made from it, and no text of it in a comment. The game reads all of that from the player's own file at run time.
 2. **The game never runs the original's code.** You read that code to learn what the game does. The engine is your own, in C or assembly, and is not a translation of it.
 3. **The same game.** Same rules, timing, controls, names, texts and faults. Add and change nothing that the user did not ask for.
-4. **SPO/OGE reads, and the game handles what was read.** What only this game needs, such as unpacking, is code of this game. Leave `src/boot/`, `src/disk/`, `src/spooge.h`, `spooge.mk`, `tools/config.py`, `tools/pack.py`, `tools/pictures.py` and `tools/masks.py` as they are. `make` writes `src/config.h`, `src/disk/pics.h` and `src/disk/regions.h`.
+4. **SPO/OGE reads, and the game handles what was read.** What only this game needs, such as unpacking, is code of this game. Leave `src/boot/`, `src/disk/`, `src/spooge.h`, `spooge.mk`, `tools/config.py`, `tools/originals.py`, `tools/pack.py`, `tools/pictures.py` and `tools/masks.py` as they are. `make` writes `src/config.h`, `src/disk/pics.h` and `src/disk/regions.h`.
 5. **Look before you write.** Search `src/disk/disk.h` and the framework's docs for a function before you write a routine.
 6. **A download only when the user gives a server folder.** Then it goes in `nbn_path`. Otherwise the player puts the file on the card. Tell the user once, at the start, that they must own the original or be allowed to use it.
 7. **The user commits.** Make no commit, push, publication or version number unless the user asks for it. The framework in `lib/` is a pinned dependency: never edit it.
@@ -128,7 +128,7 @@ Read the second half of [references/screen.md](references/screen.md). First meas
 
 `SPOOGE/docs/memory.md` has the page plan. Plan pages before you write part 3, and check the plan here.
 
-- **One table of pages** in one header of the game, with everything that uses a page above 23: code banks, regions, groups, buffers, tables.
+- **One table of pages** in one header of the game, with everything that uses a page above 23: code banks, the memory of a .z80, regions, groups, buffers, tables.
 - **Code stays in RAM.** The NEX loads every bank at the start, and nothing writes over one.
 - **All 2 MB are there to be used.** Pages 96 to 223 keep things in RAM that would otherwise load again. The game then needs a 2 MB Next: add `--nex-2mb` as the doc says, and tell the user. A game that fits in 1 MB stays there.
 - **What only one scene needs stays on the card**, in the NEX after the program, and loads when the scene starts. `SPOOGE/docs/own-data.md` shows how.

@@ -81,6 +81,21 @@ The code that moves it is the end of the block, and it jumps to 0x6580. So the o
 
 This file is on the server `cdn.nextbestnetwork.com`, port 48128, in the folder `/pub/sinclair/games/b/Batman(TheHitSquad).tzx.zip_CONTENTS`.
 
+## Snapshots
+
+A `.z80` is the memory of the machine at one moment. Prefer a tape or a disk of the same game when there is one: ask the user once. With only the snapshot, all nine parts still work.
+
+SPO/OGE unpacks it at start-up. `SPOOGE/docs/game-cfg.md`, "A .z80 snapshot", has the rules. For your own tools, `tools/originals.py` of the project gives the same bytes: `unpack(data)`. What is different from a tape:
+
+- **Places are addresses.** At 48K, offset = address - 0x4000. At 128K, bank `n` starts at `n` * 16384. A region with all of a 48K memory has `"first": "0x4000"` and the piece `{"file": 1, "offset": 0, "length": 49152}`. Take smaller regions for what loads together.
+- **There is no loader to read.** Steps 1 to 3 of "From the file to memory" are done: moves, keys and unpacking have run. Data that the game unpacks for each level is still packed, except for the level of that moment.
+- **There is no start address.** Find the main loop from the interrupt routine, the keyboard reads or the writes to the screen. PC and SP in the header (bytes 6 and 8 of version 1, PC at 32 of the others) say where the machine was, which helps you to read. The new game does not use them.
+- **There is no loading screen.** The screen of the moment is at `0:6912` at 48K. Look at it. Use it for `place` only when it is a picture worth showing, such as the title, and otherwise leave `place` empty.
+- **The memory is from the middle of a run.** Scores, lives, positions, random seeds, tables, buffers and code that changes itself are as they were at that moment. Sprites can have a background under them, and a map can have things missing that the player took. Never take a start value from the dump. Read it in the game's own start-up code, which sets it, and compare what the code writes with what is there.
+- **What the game wrote over is gone.** A title picture or a start-up routine can be missing. Tell the user what you cannot find.
+
+In `docs/map.md`, mark each range that the game changes while it runs. `tools/map/check.py` lists what is in no item for the unpacked memory, not for the file. The pages of that memory are in your table of pages. They are free again after the last read, as `SPOOGE/docs/memory.md` says.
+
 ## Find the things
 
 Start from the code that uses a thing, not from bytes that look like one. A plotter names its picture's address, width, height and format. A table that is followed to its end gives every item in it and no others.

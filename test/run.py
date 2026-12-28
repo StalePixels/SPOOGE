@@ -26,6 +26,9 @@ sys.path.insert(1, HERE)
 import data  # noqa: E402
 from data import read, write  # noqa: E402
 
+sys.path.insert(1, TOP)
+import spooge  # noqa: E402
+
 
 def setting(name, what):
     """The path in an environment variable."""
@@ -61,9 +64,11 @@ def command(argv, cwd):
 class Game:
     """A game from spooge.py, with changes to its game.cfg, and its build."""
 
-    def __init__(self, name, files, settings=(), pictures=False, own_main=False, add=()):
+    def __init__(self, name, files, settings=(), pictures=False, own_main=False, add=(),
+                 tables=data.TABLES):
         self.name, self.files = name, [*files, *add]
         self.settings, self.pictures, self.own_main, self.add = settings, pictures, own_main, add
+        self.tables = tables
         self.folder = os.path.join(RUNS, 'games', name, name)
         self.lock = threading.Lock()
         self.stages = {}
@@ -115,7 +120,7 @@ class Game:
         for setting in self.settings:
             self.cfg_set(*setting)
         if self.pictures:
-            write(os.path.join(self.folder, 'gfx', 'pictures.json'), data.tables_text().encode())
+            write(os.path.join(self.folder, 'gfx', 'pictures.json'), data.tables_text(self.tables).encode())
         if self.own_main:
             shutil.copy(os.path.join(HERE, 'main.c'), os.path.join(self.folder, 'src', 'main.c'))
         self.make()
@@ -180,6 +185,11 @@ GAMES = {g.name: g for g in (
     Game('tape', [TAP, DSK], [('loading', 'place', f'{data.TAP_SCREEN}:{data.SCREEN}')], pictures=True, own_main=True),
     Game('loose', [TAP, EVEN, ODD], [*LOCAL, ('file1', 'size', ''), ('file2', 'crc32', ''), ('file3', 'size', ''),
                                      ('file3', 'crc32', ''), ('file3', 'nbn_path', FOLDERS[ODD])]),
+    # .z80 files of each form. The first one is not checked, so that a broken one gets as far as the unpacking
+    Game('snap', list(data.SNAPSHOTS), [
+        ('file1', 'size', ''), ('file1', 'crc32', ''), ('loading', 'place', f'0:{data.SCREEN}'),
+        *((f'file{n}', 'page', page) for n, page in enumerate((130, 136, 142, 148), 1))],
+         pictures=True, own_main=True, tables=data.SNAPSHOT_TABLES),
     # the server of game.cfg as spooge.py writes it
     Game('live', list(LIVE), [*((f'file{n}', 'nbn_path', path) for n, (path, _) in enumerate(LIVE.values(), 1)),
                               ('loading', 'file', 2), ('loading', 'place', f'{LIVE_SCREEN}:{data.SCREEN}')]),
@@ -448,6 +458,42 @@ def generator(j):
     j.same('a game with no pictures has nothing after the program', len(own.nex['blank']), own.program)
     j.check('a game with no download has no network code', b'_sp_esp_' not in read(own.map))
     j.check('a game with a download has it', b'_sp_esp_' in read(GAMES['get'].build().map))
+    snapshots(j, refused)
+
+
+def snapshots(j, refused):
+    """What spooge.py and the tools of a game do with a .z80."""
+    originals = data.originals_tool
+    for name, content in data.SNAPSHOTS.items():
+        shutil.copy(ORIGINALS[name], j.folder)
+        j.check(f'originals.py unpacks {name}', originals.unpack(content) == data.MEMORY[name])
+    for what, content in data.broken().items():
+        write(os.path.join(j.folder, 'BROKEN.Z80'), content)
+        refused(f'a broken snapshot, {what}', 'spooge.py: BROKEN.Z80: ', ['new', 'none', 'BROKEN.Z80'])
+    game = GAMES['snap'].build()
+    j.same('the size of the memory in game.cfg', [f.unpacked for f in game.cfg.files], [49152] * 3 + [131072])
+    used, pages = set(), []
+    for n in (6, 6, 6, 16, 16, 16, 16):
+        pages.append(spooge.snapshot_page(n, used))
+        used.update(range(pages[-1], pages[-1] + n))
+    j.same('the first pages that spooge.py gives', pages, [90, 84, 78, 62, 96, 112, 128])
+    text = read(os.path.join(game.folder, 'game.cfg')).decode()
+    for what, old, new, says in (
+            ('two snapshots on one page', 'page = 136', 'page = 135', '[file2] page: page 135 is also one of [file1]'),
+            ('a page after the last', 'page = 148', 'page = 209', '[file4] page: '),
+            ('no page', 'page = 130', 'page =', '[file1] page: is empty'),
+            ('another size of memory', 'unpacked = 131072', 'unpacked = 65536', '[file4] unpacked: is 65536'),
+            ('a loading screen after the end', f'place = 0:{data.SCREEN}', f'place = 49000:{data.SCREEN}',
+             'is after the end of PACKED.Z80')):
+        try:
+            data.config.Config(text.replace(old, new))
+            said = 'nothing'
+        except data.config.ConfigError as e:
+            said = str(e)
+        j.check(f'game.cfg with {what}', says in said, said)
+    j.check('a game with no snapshot has no code for one', not re.search(rb'_snapshot_|_expand', read(
+        GAMES['own'].map) + read(GAMES['get'].map)))
+    j.check('a game with one has it', b'_snapshot_unpack' in read(game.map))
 
 
 def own(j):
@@ -748,11 +794,28 @@ def pictures_job(game, variant):
         files = {name: read(ORIGINALS[name]) for name in g.files}
         j.card(game, {**files, 'OPS.BIN': g.expected[variant].ops_file()}, variant=variant)
         e = j.run('ops', 'off done', network=False)
-        j.shown(e, *(('Checking', name) for name in g.files))
+        j.shown(e, *(('Checking', f.name) for f in g.cfg.files if f.crc32 is not None))
         maps_open(j)
         pictures_right(j, variant)
         j.card_same('the card is as it was')
     return job
+
+
+def broken(j):
+    """A .z80 with no CRC32 in game.cfg that cannot be unpacked, then a good one."""
+    g = GAMES['snap'].build()
+    first = g.files[0]
+    j.card('snap', {name: read(ORIGINALS[name]) for name in g.files[1:]})
+    text = f'{first} cannot be unpacked'
+    for name, content in data.broken().items():
+        j.put(first, content)
+        e = j.run(name, 'error 1', network=False)
+        j.shown(e, text)
+    j.card_same('the card is as it was')
+    j.put(first, read(ORIGINALS[first]))
+    j.put('OPS.BIN', g.expected['blank'].ops_file())
+    e = j.run('good', 'off done', network=False)
+    pictures_right(j, 'blank')
 
 
 def maps_open(j):
@@ -810,7 +873,8 @@ JOBS = {
     'first': first, 'loose': loose, 'full': full, 'badcrc': badcrc, 'uart1': uart1, 'refused': refused,
     'othersize': othersize, 'noserver': noserver, 'nomodule': nomodule, 'own': own,
     'art-tape': pictures_job('tape', 'art'), 'blank-tape': pictures_job('tape', 'blank'),
-    'art-disk': pictures_job('disk', 'art'), 'generator': generator,
+    'art-disk': pictures_job('disk', 'art'), 'art-snap': pictures_job('snap', 'art'), 'broken': broken,
+    'generator': generator,
 }
 
 

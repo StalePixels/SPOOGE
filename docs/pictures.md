@@ -8,7 +8,7 @@ This page takes one picture through all the steps. Every field of `gfx/pictures.
 
 You need the address of the picture in the original's memory, its width in bytes and its height. A disassembly gives them, or an emulator or tool that shows memory as graphics.
 
-You also need to know where that memory is in the file. In the invented tape of [loading-screen.md](loading-screen.md#in-a-tap), the code is the block `7086:16384`, and it loads at 0x8000. In a DSK, a block has a piece for each part between two track headers, as the loading screen has.
+You also need to know where that memory is in the file. In the invented tape of [loading-screen.md](loading-screen.md#in-a-tap), the code is the block `7086:16384`, and it loads at 0x8000. In a DSK, a block has a piece for each part between two track headers, as the loading screen has. In a .z80 at 48K, the offset is the address less 0x4000, and one piece can have all of the memory ([game-cfg.md](game-cfg.md#a-z80-snapshot)).
 
 ## 2. Describe it
 

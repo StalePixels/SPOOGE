@@ -32,7 +32,7 @@ A number is a JSON number, or a string such as `"0xC000"`. Pages are 8K pages, f
 }
 ```
 
-**regions** are blocks of the original's memory. `first` is the address that the original has at the start of the block. `pieces` say where its bytes are: `file` is the number in `game.cfg`, from 1. A disk image has the bytes of a file in many pieces, because each track has a header.
+**regions** are blocks of the original's memory. `first` is the address that the original has at the start of the block. `pieces` say where its bytes are: `file` is the number in `game.cfg`, from 1. A disk image has the bytes of a file in many pieces, because each track has a header. In a .z80, `offset` is a place in the unpacked memory: the address less 0x4000 at 48K, bank n at n * 16384 at 128K. The pages of that memory are in `game.cfg`, and `make` does not compare them with the pages here.
 
 **groups** are what one call of `load_group` loads: a region, and the pictures in it. `page` and `pages` are the RAM for the finished pictures, one byte for each pixel. `pictures` names the first parts of the picture ids. Two groups can have the same pages, and then replace each other. A group with no pictures has `"pages": 0` and `"pictures": []`.
 

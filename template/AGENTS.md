@@ -10,6 +10,9 @@ finished PNGs. Masks and palettes are tracked.
 - `game.cfg` has the original files, their size and CRC32, the server, the
   start-up screen's text and colours, and the place of the loading screen.
   `tools/config.py` checks it and writes `src/config.h`.
+- A `.z80` file is unpacked to RAM at start-up, from its `page` in `game.cfg` on.
+  A place in it is a place in the unpacked memory, in every table, tool and call.
+  `tools/originals.py` gives the tools those bytes.
 - `src/spooge.h` has the memory plan, the results and the start-up.
 - `src/disk/disk.h` is the interface for the game: load a group of pictures and
   its data, load a palette, find a picture, read any bytes of an original file.
@@ -27,4 +30,5 @@ memory. The start-up runs with interrupts off. `src/boot/net.lst` has the
 network functions, and `make` leaves it out when no file has an `nbn_path`.
 
 RAM from page 48 up is the game's. `gfx/pictures.json` gives out the pages that
-the original's data and pictures use; `src/spooge.h` has the ones below.
+the original's data and pictures use, and `game.cfg` those of a `.z80`.
+`src/spooge.h` has the ones below.

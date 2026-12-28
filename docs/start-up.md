@@ -10,7 +10,8 @@ The title from `game.cfg` is at the top of each screen. The program takes the fi
 2. **Connecting.** The file is not on the card and has an `nbn_path`. The program talks to the WiFi module and then to the server.
 3. **Downloading.** A bar and a count, such as `84K / 164K`. When a block arrives damaged, the bar goes back to the start of that block and the program asks for it again.
 4. **Checking.** The CRC32 of the file, with the bar again. It runs at every start, not only after a download. With no `crc32` in `game.cfg`, this step is not there.
-5. **The loading screen.** After the last file, the text goes off and Layer 2 shows the original loading screen. It stays until your game draws something else. With no `place` in `game.cfg`, the screen is empty, in the colour `background`.
+5. **Unpacking.** A .z80 goes to its pages in RAM. This has no screen of its own.
+6. **The loading screen.** After the last file, the text goes off and Layer 2 shows the original loading screen. It stays until your game draws something else. With no `place` in `game.cfg`, the screen is empty, in the colour `background`.
 
 The bottom lines, "Powered by NextBestNetwork" and "Built with SPO/OGE", are there while the program connects and downloads.
 
@@ -26,6 +27,7 @@ Errors about a file start with its name:
 | `GAME.TAP is the wrong size` | The size is not the `size` in `game.cfg`, or the file is empty. During a download: the server's file has another size. The program then saves nothing. |
 | `GAME.TAP is not the right file` | The size is right and the CRC32 is not the one in `game.cfg`. It is another version of the game, or the file is damaged. A download with this error is deleted. A file that was on the card stays. |
 | `GAME.TAP cannot be read` | The card gave an error, or the file is in too many pieces on it. `.DEFRAG GAME.TAP` in NextZXOS puts it in one piece. |
+| `GAME.Z80 cannot be unpacked` | The snapshot is damaged, its machine is not a 48K or a 128K, or its memory has another size than `unpacked`. With a `crc32` in `game.cfg`, a wrong file already stops at the check before this. |
 
 The others are about the download, the card or the NEX:
 

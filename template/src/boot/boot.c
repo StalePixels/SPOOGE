@@ -184,6 +184,10 @@ void *boot_run(void)
         for (n = 0; r == SPO_OK && n < CFG_FILES; ++n) {
             name = orig_files[n].name;
             r = file_ready(n);
+#ifdef CFG_SNAPSHOTS
+            if (r == SPO_OK && orig_files[n].page)
+                r = snapshot_unpack(n);
+#endif
         }
 #ifdef CFG_LOADING_FILE
         if (r == SPO_OK) {

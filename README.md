@@ -54,7 +54,7 @@ Read these in order for a first game:
 1. [Start a game](docs/start.md): get SPO/OGE, make a game from one or more original files, and run it.
 2. [game.cfg](docs/game-cfg.md): every setting, and the download.
 3. [What the player sees](docs/start-up.md): the start-up, and the cause of each error.
-4. [The loading screen](docs/loading-screen.md): find it in a TAP or a DSK.
+4. [The loading screen](docs/loading-screen.md): find it in a TAP, a DSK or a .z80.
 5. [Pictures](docs/pictures.md): take one from the original, colour it, and build it in. The reference is [gfx/README.md](template/gfx/README.md).
 6. [In the game](docs/game-code.md): where your code goes, and the calls that load and read.
 7. [Memory](docs/memory.md): the page plan, more banks, and 2 MB.

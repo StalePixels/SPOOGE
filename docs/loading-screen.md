@@ -63,6 +63,16 @@ place = 5504:4480 10240:2432
 
 Real disks are often not as regular as this one. It is easier to search.
 
+## In a .z80
+
+A snapshot has no loading screen. It has the screen of the moment when somebody made it, and `place` can point to that. A place is in the unpacked memory ([game-cfg.md](game-cfg.md#a-z80-snapshot)), so at 48K the screen is
+
+```
+place = 0:6912
+```
+
+At 128K the screen is in bank 5, so it is `81920:6912`, or in bank 7, `114688:6912`, when the game shows that one.
+
 ## Search for it
 
 Start the original in an emulator, stop it while the loading screen is complete, and save the screen as an SCR file. That file is the 6912 bytes. This program looks for them in a TAP or a DSK, and steps over the track headers. Save it as `find_screen.py`:

@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 sys.path[1:1] = [os.path.join(TOP, 'template', 'tools'), os.path.join(TOP, 'lib', 'gitinit2gameshit', 'tools')]
 import config  # noqa: E402
+import originals as originals_tool  # noqa: E402
 import pack  # noqa: E402
 import pictures  # noqa: E402
 import sp_gfx  # noqa: E402
@@ -85,10 +86,123 @@ def other(data, seed=99):
     return bytes(changed)
 
 
+# --- the snapshots, made from memory that this file knows
+
+BANK = 16384
+
+
+def memory(seed, banks):
+    """RAM with everything that the packed form treats in its own way: bytes that
+    do not pack, 0xED alone, in pairs and before a run, short and long runs, and
+    runs over the ends of 8K and 16K pages. The first 6912 bytes do not pack."""
+    r = random.Random(seed)
+    out = bytearray(r.randbytes(SCREEN))
+    while len(out) < banks * BANK:
+        kind = r.randrange(8)
+        if kind < 2:
+            out += r.randbytes(r.randrange(1, 900))
+        elif kind == 2:
+            out += b'\xED' * r.randrange(1, 9) + r.randbytes(1)
+        elif kind == 3:
+            out += b'\xED' + r.randbytes(1) * r.randrange(4, 12)
+        elif kind == 4:
+            out += r.choice((b'\0', b'\xED', b'\xFF')) * r.randrange(200, 1500)
+        else:
+            out += r.randbytes(1) * r.randrange(1, 9)
+    del out[banks * BANK:]
+    for at in range(PAGE, len(out), PAGE):
+        n = r.randrange(5, 300)
+        out[at - n // 2:at - n // 2 + n] = r.choice((b'\0', b'\xED', b'\x37')) * n
+    # the last byte of a bank is an ED alone, before the length of the next page
+    for at in range(BANK, len(out), 3 * BANK):
+        out[at - 3:at] = b'\x01\x02\xED'
+    return bytes(out)
+
+
+def packed(data):
+    """The packed form: 5 or more equal bytes are a run, and 2 or more of 0xED.
+    The byte after a single 0xED is never in a run."""
+    out, at = bytearray(), 0
+    while at < len(data):
+        n = 1
+        while n < 255 and data[at + n:at + n + 1] == data[at:at + 1]:
+            n += 1
+        if n >= 5 or (n >= 2 and data[at] == 0xED):
+            out += bytes([0xED, 0xED, n, data[at]])
+        else:
+            n = 2 if data[at] == 0xED else 1
+            out += data[at:at + n]
+        at += n
+    return bytes(out)
+
+
+def version_1(ram, pack=True):
+    head = bytearray(random.Random(7).randbytes(30))
+    head[6:8] = b'\x34\x80'
+    head[12] = 0x22 if pack else 0xFF
+    return bytes(head) + (packed(ram) + b'\x00\xED\xED\x00' if pack else ram)
+
+
+def version_2_3(ram, extra, machine, plain=(), pages=None):
+    """pages: (number in the file, bank in ram)."""
+    head = bytearray(random.Random(8).randbytes(32 + extra))
+    head[6:8] = b'\0\0'
+    head[30:32] = struct.pack('<H', extra)
+    head[34] = machine
+    if pages is None:
+        # not in the order of the memory
+        pages = [(4, 1), (5, 2), (8, 0)] if len(ram) == 3 * BANK else [(n + 3, n) for n in (5, 2, 0, 1, 7, 3, 6, 4)]
+    out = bytes(head)
+    for number, bank in pages:
+        content = ram[bank * BANK:(bank + 1) * BANK]
+        block = content if number in plain else packed(content)
+        out += struct.pack('<HB', 0xFFFF if number in plain else len(block), number) + block
+    return out
+
+
+MEMORY = {'PACKED.Z80': memory(11, 3), 'plain.z80': memory(12, 3), 'PAGES.Z80': memory(13, 3),
+          'BIG 128.z80': memory(14, 8)}
+SNAPSHOTS = {
+    'PACKED.Z80': version_1(MEMORY['PACKED.Z80']),
+    'plain.z80': version_1(MEMORY['plain.z80'], pack=False),
+    'PAGES.Z80': version_2_3(MEMORY['PAGES.Z80'], 23, 1),
+    'BIG 128.z80': version_2_3(MEMORY['BIG 128.z80'], 54, 4, plain=(5, 10)),
+}
+
+
+def broken():
+    """{what is wrong: a file in place of PACKED.Z80}"""
+    ram = MEMORY['PACKED.Z80']
+    good, three = SNAPSHOTS['PACKED.Z80'], version_2_3(ram, 55, 3)
+    return {
+        'cut': good[:9000],
+        'no-mark': good[:-4],
+        'run-too-long': version_1(ram[:-9] + b'\x01' * 10),
+        'empty-run': good[:7000] + b'\xED\xED\x00\x00' + good[7000:],
+        'plain-cut': version_1(ram, pack=False)[:-1],
+        'pages-cut': three[:-1],
+        'samram': version_2_3(ram, 23, 2),
+        'machine': version_2_3(ram, 54, 9),
+        'header': version_2_3(ram, 40, 0),
+        'page-twice': version_2_3(ram, 54, 0, pages=[(4, 1), (4, 1), (8, 0)]),
+        'page-rom': version_2_3(ram, 54, 0, pages=[(4, 1), (0, 2), (8, 0)]),
+        'page-short': version_2_3(ram[:-9], 54, 0),
+        'page-long': version_2_3(ram, 54, 0)[:86] + struct.pack('<H', len(packed(ram[BANK:2 * BANK])) + 1) +
+        version_2_3(ram, 54, 0)[88:89 + len(packed(ram[BANK:2 * BANK]))] + b'\x01' +
+        version_2_3(ram, 54, 0)[89 + len(packed(ram[BANK:2 * BANK])):],
+    }
+
+
+def seen(path):
+    """The bytes of an original as the game sees them, not by the tools of the
+    game."""
+    return MEMORY.get(os.path.basename(path)) or read(path)
+
+
 def originals(folder):
     """Writes the files. Returns the path of each one."""
     files = {'GAME.TAP': tap(1), 'GAME B.DSK': dsk(2), 'EVEN.BIN': random.Random(3).randbytes(8192),
-             'ODD.DAT': random.Random(4).randbytes(12345)}
+             'ODD.DAT': random.Random(4).randbytes(12345), **SNAPSHOTS}
     for name, data in files.items():
         write(os.path.join(folder, name), data)
     return {name: os.path.join(folder, name) for name in files}
@@ -133,6 +247,12 @@ TABLES = {
         {'id': 'map', 'region': 'tape', 'address': 0x9001, 'length': 9001},
         {'id': 'text', 'region': 'disk', 'address': 0x5FFF, 'length': 4099}],
 }
+
+# The same regions from PACKED.Z80 and BIG 128.z80, over the ends of their pages.
+SNAPSHOT_TABLES = {**TABLES, 'regions': [
+    {**TABLES['regions'][0], 'pieces': [{'file': 1, 'offset': 9001, 'length': 40000}]},
+    {**TABLES['regions'][1], 'pieces': [{'file': 4, 'offset': 5 * BANK - 101, 'length': 12000},
+                                        {'file': 4, 'offset': 8191, 'length': 10939}]}]}
 
 COLOURS = [sp_gfx.c333_to_rgb(sp_gfx.std_colour(i * 7 & 255)) for i in range(256)]
 COLOURS[pictures.CLEAR] = (255, 0, 255)
@@ -188,7 +308,7 @@ class Expected:
         tables = pictures.Tables(os.path.join(game, 'gfx', 'pictures.json'))
         tables.configure(cfg)
         layout = pack.Layout(tables)
-        self.files = {n: read(paths[f.name]) for n, f in enumerate(cfg.files, 1)}
+        self.files = {n: seen(paths[f.name]) for n, f in enumerate(cfg.files, 1)}
         self.drawn = drawn
         self.ops = []
         self.ram = []               # (what, page, offset, bytes)
@@ -200,6 +320,9 @@ class Expected:
                               b''.join(bytes([i, i & 3 != 0]) for i in range(256)))
         self.end_palette = self.start_palette
 
+        for f in cfg.files:
+            if f.page:
+                self.ram.append((f'the memory of {f.name}', f.page, 0, MEMORY[f.name]))
         first, second = tables.groups[:2]
         self.op('G', bytes([0]))
         self.op('C', bytes([first[2], KEPT, first[3]]))
@@ -255,8 +378,10 @@ class Expected:
         self.op('F', bytes([READS, READ_PAGES, 0x55]))
         ram = bytearray(b'\x55' * READ_PAGES * PAGE)
         size = {n: len(data) for n, data in self.files.items()}
-        table = [(1, 12345, 9001, 0, 3), (2, 350001, 17001, 2, 8001), (2, 7, 1, 7, 100)]
-        if 4 in size:
+        table = [(1, 12345, 9001, 0, 3), (2, size[2] - 17001, 17001, 2, 8001), (2, 7, 1, 7, 100)]
+        if size.get(4, 0) > 0xFFFF:
+            table += [(3, 8190, 8191, 5, 5001), (4, size[4] - 24001, 24001, 8, 8191)]
+        elif 4 in size:
             table += [(3, 1, 8191, 5, 5001), (4, 777, size[4] - 777, 8, 8191)]
         for file, pos, n, page, off in table:
             self.op('R', struct.pack('<BIHBH', file - 1, pos, n, READS + page, off))
@@ -271,5 +396,5 @@ class Expected:
         return b''.join(self.ops).ljust(OP * OPS_MAX, b'\0')
 
 
-def tables_text():
-    return json.dumps(TABLES, indent=1)
+def tables_text(tables=TABLES):
+    return json.dumps(tables, indent=1)

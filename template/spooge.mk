@@ -5,7 +5,9 @@
 # them, so make writes them before the first compile.
 DEPS += src/config.h src/disk/pics.h src/disk/regions.h
 
-src/config.h: game.cfg tools/config.py
+SPOOGE_CONFIG := tools/config.py tools/originals.py tools/pictures.py
+
+src/config.h: game.cfg $(SPOOGE_CONFIG)
 	$(SAY) "  CFG   $@"
 	$(Q)python3 tools/config.py header $< $@
 
@@ -13,7 +15,7 @@ src/config.h: game.cfg tools/config.py
 # the network functions of src/boot/net.lst stay out of the program: the list
 # counts as read, and empty (sp_lst_read in the Makefile). A fault in game.cfg
 # shows once, from the rule of src/config.h.
-$(BUILD_DIR)/config.mk: game.cfg tools/config.py
+$(BUILD_DIR)/config.mk: game.cfg $(SPOOGE_CONFIG)
 	$(Q)python3 tools/config.py make $< $@ 2> /dev/null
 
 -include $(BUILD_DIR)/config.mk
@@ -21,7 +23,7 @@ ifndef SPOOGE_DOWNLOADS
 sp_lst_cache_$(abspath src/boot/net.lst) :=
 endif
 
-SPOOGE_PACK := tools/pack.py tools/pictures.py tools/config.py
+SPOOGE_PACK := tools/pack.py $(SPOOGE_CONFIG)
 
 src/disk/pics.h: gfx/pictures.json $(SPOOGE_PACK)
 	$(SAY) "  PACK  src/disk/pics.h src/disk/regions.h"

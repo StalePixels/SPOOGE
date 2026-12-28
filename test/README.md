@@ -22,7 +22,7 @@ Every run looks at the title, the colours and the two credit lines. No check use
 
 | Job | What it checks |
 |---|---|
-| `generator` | `spooge.py` refuses a wrong name, a path, too many files, or a missing file, for `new` and for `add`. It leaves nothing behind and does not change `game.cfg`. The size and the CRC32 in `game.cfg`. The default server. The network code is in a game with a download only. |
+| `generator` | `spooge.py` refuses a wrong name, a path, too many files, or a missing file, for `new` and for `add`. It leaves nothing behind and does not change `game.cfg`. The size and the CRC32 in `game.cfg`. The default server. The network code is in a game with a download only, and the code for a .z80 in a game with one only. `tools/originals.py` unpacks each form of .z80, and `new` refuses each broken one. The pages that `new` gives, and what `game.cfg` refuses. |
 | `live` | Two real files, a disk image and a tape, from the public NBN server: each is the same as the file on this computer. Layer 2 has the loading screen of the tape. The second run does not connect. |
 | `own` | A game as `spooge.py` makes it, with no download. The file is missing, too short, too long, or has a wrong byte: the error names it, ENTER checks again, and the file does not change. With the right file the game starts. |
 | `keep` | The same wrong files in a game with an `nbn_path`. The game never connects. |
@@ -40,6 +40,8 @@ Every run looks at the title, the colours and the two credit lines. No check use
 | `four` | Four files, two of them downloads, one of those a disk image. Then the operations below, with no masks and the loading screen in two pieces. |
 | `art-disk` | The operations with a mask for every picture, and the loading screen in two pieces in the disk image. |
 | `art-tape`, `blank-tape` | The operations with and without masks, and the loading screen in one piece in the TAP. |
+| `art-snap` | The operations with a mask for every picture, on four .z80 files: version 1 packed and plain, version 2 at 48K, version 3 at 128K with packed and plain pages. The memory of each one in its pages, and the loading screen from `0:6912`. |
+| `broken` | A .z80 with no `crc32` that is cut off, damaged or of another machine: the error names it, for each kind. Then a good one, with no masks. |
 
 The operations are reads from every file, over the ends of pages, and `load_group`, `pictures_again`, `pic_get` and `load_palette` for two groups from two files. The checks compare the RAM, the Layer 2 bytes and the hardware palette with the bytes of the originals and with what the tools of the game say.
 
@@ -47,7 +49,7 @@ The operations are reads from every file, over the ends of pages, and `load_grou
 
 ## Files
 
-`data.py` writes the synthetic original files, the tables of pictures, a PNG for every picture, and the operations with the bytes that they must leave.
+`data.py` writes the synthetic original files, with the memory of each .z80, the tables of pictures, a PNG for every picture, and the operations with the bytes that they must leave.
 
 `main.c` is `src/main.c` of the games with pictures: the start-up, then the operations in `OPS.BIN`.
 

@@ -32,11 +32,11 @@ A small game can be all in `main.c`. A larger one goes in banks, because main me
 | `load_palette(SET_COMMON, select)` | writes the colours of a set to a hardware palette. The other indexes stay as they are |
 | `pic_get(PIC_PLAYER_CAR, &pic)` | tells where a finished picture is, and its size |
 | `sp_far8_ptr(pictures_again, group, SPO_PAGE_DISK)` | makes the pictures of a group again from the region in RAM |
-| `sp_far8_ptr(orig_read, &request, SPO_PAGE_DISK)` | reads any bytes of an original file to any page |
+| `sp_far8_ptr(orig_read, &request, SPO_PAGE_DISK)` | reads any bytes of an original file to any page. For a .z80, copies them from its unpacked memory |
 
 The names come from `gfx/pictures.json`. `player/car` is `PIC_PLAYER_CAR`, for example. `make` writes them in `src/disk/pics.h`.
 
-All of these can be called from main memory and from a 16K bank. All but `pic_get` read the SD card. While one of them runs, an interrupt handler must keep to the rules in `disk.h`.
+All of these can be called from main memory and from a 16K bank. All but `pic_get` read the SD card, or the pages of a .z80. While one of them runs, an interrupt handler must keep to the rules in `disk.h`.
 
 ## Load and draw
 
@@ -159,7 +159,7 @@ If something else is in the region by then, call `load_group`.
 
 ## Data that is not ready to use
 
-SPO/OGE reads the original's bytes and leaves them as they are. The game handles what was read. Anything that only one game needs is code of that game, and runs after the read. Unpacking is such a thing, and so is undoing a disk's own scrambling.
+SPO/OGE reads the original's bytes and leaves them as they are. Only a .z80 is unpacked first, to the memory that the original had. The game handles what was read. Anything that only one game needs is code of that game, and runs after the read. Unpacking is such a thing, and so is undoing a disk's own scrambling.
 
 For example, a disk can have its map with each byte XORed with 0x5A. This function in `main.c` loads the group and then puts the map right:
 

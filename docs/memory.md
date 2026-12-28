@@ -21,7 +21,16 @@ This is the RAM after `boot_run` has returned. `src/spooge.h` has the names of t
 | **43** | | free, for data or an 8K page of code |
 | **44 to 47** | 22, 23 | free |
 | **48 to 95** | 24 to 47 | free. `gfx/pictures.json` can use these |
+| 90 to 95, or 80 to 95 | 45 to 47, or 40 to 47 | the memory of a .z80, with the `page` that `new` writes. In a game with no .z80 they are free, as above |
 | **96 to 223** | 48 to 111 | free, on a Next with 2 MB only. `gfx/pictures.json` can use these too |
+
+## The pages of a snapshot
+
+The unpacked memory of a .z80 takes 6 pages at 48K and 16 at 128K, from `page` in `game.cfg` on. The start-up fills them, before the loading screen shows. Every read of that file copies from them.
+
+The game can use the pages for something else when it has read all that it needs. From then on, `orig_read` of that file gives wrong bytes with no error, and so does `load_group` of a region with a piece in it. `pictures_again` still works while the region is in RAM. The pages get the snapshot back only at the next start.
+
+Until then, give your regions, groups and code other pages.
 
 ## Add a bank for code
 
@@ -32,13 +41,13 @@ python3 lib/gitinit2gameshit/tools/sp.py bank add menu 31 --page
 
 The first makes a 16K bank, the second an 8K page. Each gets a folder in `src/` with a list of its files. [game-code.md](game-code.md#load-and-draw) has an example, and the framework's [getting-started.md](https://github.com/StalePixels/gitinit2gameshit/blob/main/docs/getting-started.md#add-a-bank-and-call-code-in-it) has the steps in detail.
 
-`sp.py` knows the banks of your code, but not the rest of the page plan. It accepts banks 14, 15 and 21, where the start-up can write over your code. It also does not read `gfx/pictures.json`. Choose a free bank from the table, and give your regions and groups other pages.
+`sp.py` knows the banks of your code, but not the rest of the page plan. It accepts banks 14, 15 and 21, where the start-up can write over your code. It also does not read `gfx/pictures.json` or `game.cfg`. Choose a free bank from the table, and give your regions and groups other pages.
 
 `python3 lib/gitinit2gameshit/tools/sp.py size` shows how full each bank and page is.
 
 ## Use all 2 MB
 
-The NEX header says how much RAM the program needs. z88dk asks for 2 MB by itself when your code is in bank 48 or higher. It does not know about pages that only your data uses, such as those in `gfx/pictures.json`. When any of them is above 95, add `--nex-2mb` to the link line in the `Makefile`:
+The NEX header says how much RAM the program needs. z88dk asks for 2 MB by itself when your code is in bank 48 or higher. It does not know about pages that only your data uses, such as those in `gfx/pictures.json` or `page` in `game.cfg`. When any of them is above 95, add `--nex-2mb` to the link line in the `Makefile`:
 
 ```make
 		-o$(NAME) -create-app -subtype=nex -Cz"--clean --fullsize --main-fence 0xC000 --nex-2mb"

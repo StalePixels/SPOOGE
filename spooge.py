@@ -9,9 +9,10 @@ original files on the SD card, checks them, and shows the original loading
 screen. FILENAME is the name of an original file, 4 at most: in the current
 folder, on the SD card, and on the server when there is a download. Each file
 must be in the current folder. new copies it to original/ in the game, and
-writes its size and CRC32 in game.cfg.
+writes its size and CRC32 in game.cfg. For a .z80 snapshot it also writes the
+size of the memory in it, and the RAM pages for that memory.
 add adds an original file to the game in the current folder. The file must be in
-original/. add writes its size and CRC32 in game.cfg.
+original/. add writes the same settings as new.
 """
 import os
 import re
@@ -30,6 +31,7 @@ SP = os.path.join(FRAMEWORK, 'tools', 'sp.py')
 PAGES = (('boot', 40), ('disk', 41))
 sys.path.insert(1, os.path.join(TEMPLATE, 'tools'))
 import config  # noqa: E402
+import originals  # noqa: E402
 
 
 class Failed(Exception):
@@ -55,8 +57,18 @@ def write(path, text):
     os.replace(path + '.sp-tmp', path)
 
 
-def file_section(n, name, folder):
-    """The section of game.cfg for an original file in a folder."""
+def snapshot_page(pages, used):
+    """The first page for an unpacked snapshot: the highest that is free in 1 MB,
+    or after it when there is no room. used has the pages of other snapshots."""
+    for first in [*range(96 - pages, config.FIRST_PAGE - 1, -1), *range(96, config.LAST_PAGE + 2 - pages)]:
+        if not used & set(range(first, first + pages)):
+            return first
+    raise Failed('there is no room for the memory of this snapshot')
+
+
+def file_section(n, name, folder, used):
+    """The section of game.cfg for an original file in a folder. used has the
+    pages of the snapshots before it, and gets those of this one."""
     problem = config.name_problem(name)
     if problem:
         raise Failed(problem)
@@ -67,7 +79,18 @@ def file_section(n, name, folder):
         data = f.read()
     if not data:
         raise Failed(f'{path}: the file is empty')
-    return f'\n[file{n}]\nname = {name}\nsize = {len(data)}\ncrc32 = 0x{zlib.crc32(data):08X}\nnbn_path =\n'
+    snapshot = ''
+    if originals.is_snapshot(name):
+        try:
+            unpacked = len(originals.unpack(data))
+        except originals.SnapshotError as e:
+            raise Failed(f'{path}: {e}')
+        pages = unpacked // config.PAGE
+        page = snapshot_page(pages, used)
+        used.update(range(page, page + pages))
+        snapshot = f'unpacked = {unpacked}\npage = {page}\n'
+    return (f'\n[file{n}]\nname = {name}\nsize = {len(data)}\ncrc32 = 0x{zlib.crc32(data):08X}\n'
+            f'{snapshot}nbn_path =\n')
 
 
 def edit(path, changes):
@@ -118,7 +141,8 @@ def new(name, files):
     if len(files) > config.FILES_MAX:
         raise Failed(f'a game has at most {config.FILES_MAX} files')
     cfg = read(os.path.join(TEMPLATE, 'game.cfg')).replace('@TITLE@', name)
-    cfg += ''.join(file_section(n, file, '') for n, file in enumerate(files, 1))
+    used = set()
+    cfg += ''.join(file_section(n, file, '', used) for n, file in enumerate(files, 1))
     config.Config(cfg)
     # Made beside its place and then moved, so a failure leaves nothing.
     work = tempfile.mkdtemp(prefix=f'.{name}-', dir='.')
@@ -134,10 +158,12 @@ def add(name):
     if not os.path.isfile('game.cfg') or not os.path.isfile('spooge.mk'):
         raise Failed("this is not a game's folder: game.cfg or spooge.mk is missing")
     text = read('game.cfg')
-    count = config.Config(text).count
+    cfg = config.Config(text)
+    count = cfg.count
     if count == config.FILES_MAX:
         raise Failed(f'a game has at most {config.FILES_MAX} files')
-    text = text.rstrip('\n') + '\n' + file_section(count + 1, name, 'original')
+    text = text.rstrip('\n') + '\n' + file_section(
+        count + 1, name, 'original', {page for f in cfg.files for page in range(f.page, f.page + f.pages)})
     config.Config(text)
     write('game.cfg', text)
     print(f'{name}: [file{count + 1}] in game.cfg')

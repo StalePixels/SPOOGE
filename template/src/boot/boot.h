@@ -28,4 +28,10 @@ uint8_t fetch(uint8_t n);
  * SPO_OK, SPO_CRC or SPO_READ. */
 uint8_t crc_check(uint8_t n, const char *name, uint32_t size);
 
+#ifdef CFG_SNAPSHOTS
+/* Unpacks file n, an open .z80, into its pages. Returns SPO_OK, SPO_SNAPSHOT or
+ * SPO_READ. */
+uint8_t snapshot_unpack(uint8_t n);
+#endif
+
 #endif

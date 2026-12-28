@@ -23,6 +23,8 @@ A number is decimal, or hexadecimal with `0x`. A comment has a line of its own t
 | `[file1]` to `[file4]` `name` | the name of the original file, on the card and on the server | `make` stops |
 | `size` | its size in bytes | the size is not checked |
 | `crc32` | its CRC32, 8 hexadecimal digits | the CRC32 is not checked |
+| `unpacked` | for a .z80 only: the size of the memory in it, `49152` at 48K or `131072` at 128K | `make` stops |
+| `page` | for a .z80 only: the first 8K page of RAM for that memory, from 48 | `make` stops |
 | `nbn_path` | the folder on the server that has the file | no download |
 
 A colour is one byte, `RRRGGGBB`.
@@ -30,6 +32,21 @@ A colour is one byte, `RRRGGGBB`.
 An empty value turns off its own part only. With an empty `crc32`, for example, the program still checks the size.
 
 `new` and `add` write `size` and `crc32` from your copy of the file. Leave them in. They stop the player from starting the game with another version of the original, with everything in the wrong place.
+
+## A .z80 snapshot
+
+A .z80 is the memory of a Spectrum at one moment, usually packed. A file with a name that ends in `.z80`, in any case, is a snapshot. The start-up unpacks it to RAM, and from then on a place in this file is a place in the unpacked memory. This is so in `place`, in `gfx/pictures.json`, in `tools/masks.py` and in `orig_read`.
+
+| Machine | A place is | RAM |
+|---|---|---|
+| 48K | the address less 0x4000 | 6 pages |
+| 128K | bank `n` at `n` × 16384, plus the offset in the bank | 16 pages |
+
+`size`, `crc32` and the download are about the file itself, as it is on the card.
+
+`new` and `add` write `unpacked` and `page`. They take the highest pages in 1 MB: 90 to 95 for a first snapshot at 48K, and 80 to 95 at 128K. You can change `page`. `make` stops when two snapshots share a page. It does not compare these pages with your code or with `gfx/pictures.json` ([memory.md](memory.md#the-pages-of-a-snapshot)).
+
+Versions 1, 2 and 3 of the format work, for a 48K and a 128K machine, also with an Interface I or an M.G.T. interface. `new` stops at any other file and says why. The registers in the snapshot are not used, and the game never runs it.
 
 ## The download
 

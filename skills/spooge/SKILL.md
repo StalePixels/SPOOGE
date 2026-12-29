@@ -51,11 +51,6 @@ If `dir` has a `PROGRESS.md`, an earlier session started this work. Read that fi
 
 `SPOOGE` in these files is the folder of SPO/OGE, which part 1 finds. Its docs are the reference, and this skill does not repeat them. Read `SPOOGE/README.md` and all of `SPOOGE/docs/` in part 1. In the project, read `lib/gitinit2gameshit/AGENTS.md` before you write C. Its rules are yours. Read the page in `lib/gitinit2gameshit/docs/` for each library folder that you use.
 
-Two finished games show the whole method. Clone them outside the project and read them. Copy no code without its reason.
-
-- [ChaseHQ](https://github.com/StalePixels/ChaseHQ): an action game from a disk. Masks, scaled sprites, two Layer 2 buffers, music, speech. Its `AGENTS.md` explains the engine, and `docs/dsk-map.md` is the map of the original.
-- [UrbanUpstart](https://github.com/StalePixels/UrbanUpstart): a text adventure in BASIC from a tape. Texts and rules from the BASIC program, pictures that the original draws with commands, and whole new pictures.
-
 ## Progress
 
 Keep `PROGRESS.md` in the project folder from part 1 on. Write it for an agent that knows nothing of this session: the path of SPOOGE, the parts that are finished, the next step, decisions with their reasons, and facts about the original that are not in the map yet. Change it at each step that you finish. Keep it out of git with a line in `.git/info/exclude`.

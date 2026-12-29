@@ -4,7 +4,7 @@ The data of every sound comes from the player's file. The player code is yours. 
 
 ## AY music
 
-Write a player for the original's own music format. It reads the original's patterns, envelopes and note table from RAM, and runs once for each interrupt of the original, which is 50 times a second. ChaseHQ's `src/game/tune.c` is one.
+Write a player for the original's own music format. It reads the original's patterns, envelopes and note table from RAM, and runs once for each interrupt of the original, which is 50 times a second.
 
 At 60 Hz, keep the 50 a second with a fraction, or the music is too fast.
 
@@ -14,8 +14,8 @@ The Next has three AY chips. Put the music on one and the effects on another, an
 
 The original holds the speaker on and off for exact times, and the CPU can do nothing else. Two ways, by what the game does during the sound:
 
-- **The original stops for the sound.** Do the same. Set the CPU to a lower speed for the loop, switch interrupts off, and use the original's T-states. UrbanUpstart's `src/game/sound.c` runs one sound at 3.5 MHz with the original's timing and its tones at 14 MHz.
-- **The game goes on, or must go on, during the sound.** Make samples from it before play. A routine adds up the on and off times of the original's loop, with the arguments from the original's table, and writes one level for each sample period. ChaseHQ's `src/game/effects.c` does it.
+- **The original stops for the sound.** Do the same. Set the CPU to a lower speed for the loop, switch interrupts off, and use the original's T-states.
+- **The game goes on, or must go on, during the sound.** Make samples from it before play. A routine adds up the on and off times of the original's loop, with the arguments from the original's table, and writes one level for each sample period.
 
 A sound that takes its noise from the Spectrum's ROM can read the Next's own ROM.
 
@@ -24,7 +24,7 @@ A sound that takes its noise from the Spectrum's ROM can read the Next's own ROM
 The original's speech is most often one bit or four bits for each sample. Take the rate from the T-states of its loop. Play it on a DAC, at a rate that something other than the main loop keeps:
 
 - `lib/gitinit2gameshit/docs/sound.md` has a player that uses the zxnDMA. Its rules say what other DMA copies must do meanwhile.
-- In ChaseHQ the copper writes a sample to the DAC on every second line, and the frame interrupt puts the next frame's samples in the copper's list (`src/game/sound.c`, `viewset.c`). DMA copies then stay free for the picture.
+- The copper can write a sample to the DAC on every second line. The frame interrupt then puts the next frame's samples in the copper's list. DMA copies then stay free for the picture.
 
 An AY's volume steps are not even. Turn a 4-bit volume into a DAC level with a table.
 

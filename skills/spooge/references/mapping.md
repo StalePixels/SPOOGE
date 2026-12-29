@@ -2,8 +2,6 @@
 
 The map says where each thing is in the original file, how to decode it, and how the game uses it. Every later part reads the map and not the original's code, so work here saves work everywhere.
 
-ChaseHQ's `docs/dsk-map.md` and `tools/dskmap/` are the model.
-
 ## From the file to memory
 
 1. List the parts of the file. `SPOOGE/docs/loading-screen.md` explains TAP blocks and DSK tracks. In a TAP, the header block before each data block has its type, name, length and load address. For a TZX, or a tape with a loader of its own, read [TZX files and protected tapes](#tzx-files-and-protected-tapes).
@@ -150,7 +148,7 @@ You can also run the original in an emulator of its own machine and watch its me
 
   A piece with bytes that are changed in place also has its key, such as `"xor": "0x5A"`.
 - `tools/map/check.py`: decodes every item through the map and writes PNGs, sounds and texts to `build/map/`. It stops when an item is outside the file, when a pointer in a table leads to something that is not an item, or when a stream does not end where the next item starts. It then lists the ranges of the file that are in no item.
-- `gfx/pictures.json`, from the map. For more than a few pictures, write a small program that makes it from `map.json`, as ChaseHQ's `tools/dskmap/tables.py` does. It must stop when the map and a region disagree about where an item's bytes are.
+- `gfx/pictures.json`, from the map. For more than a few pictures, write a small program that makes it from `map.json`. It must stop when the map and a region disagree about where an item's bytes are.
 
 In `gfx/pictures.json`, `first` of a region is the address when the game runs, so that pointers in the data stay right. Choose the pages with `SPOOGE/docs/memory.md`.
 

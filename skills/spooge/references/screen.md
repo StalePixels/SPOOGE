@@ -1,14 +1,12 @@
 # Sprites and the frame rate
 
-The examples here are from ChaseHQ. The files are in its `src/game/`.
-
 # Part 5: sprites
 
 Layer 2 has the world that stands still or scrolls as a whole. Hardware sprites have what moves on it. The tilemap has text and digits that change. `lib/gitinit2gameshit/docs/sprite.md` has the hardware.
 
 ## From masked pictures to tiles
 
-A finished picture has one byte for each pixel. A sprite is 16x16. Cut each picture into tiles when the scene loads, not while it plays, and keep the tiles in RAM (`tiles.c`).
+A finished picture has one byte for each pixel. A sprite is 16x16. Cut each picture into tiles when the scene loads, not while it plays, and keep the tiles in RAM.
 
 - A thing with up to 15 colours gets 4-bit tiles of 128 bytes. More colours need 8-bit tiles of 256 bytes. Pattern RAM is 16K: it holds 128 of the first or 64 of the second.
 - 4-bit tiles take 16 entries of the sprite palette. Things share a group of 16 when their colours fit in it together. Copy the colours from the Layer 2 palette, so that there is one source.
@@ -25,7 +23,7 @@ A game has more tiles than pattern RAM. For each picture:
 1. Go through the things in view, nearest first, and give each tile that is in view a sprite.
 2. A tile that is in pattern RAM keeps its slot. Mark the slot as used by this picture.
 3. A tile that is not there gets a slot that this picture does not use. List it for the upload.
-4. After the beam leaves the play area, upload the listed tiles and then all attributes, by DMA (`send` in `things.c`).
+4. After the beam leaves the play area, upload the listed tiles and then all attributes, by DMA.
 
 Clear the table of slots when a scene brings new tiles. If the tables say that a tile is in a slot and it is not, the wrong picture shows, so let the test compare them.
 
@@ -33,7 +31,7 @@ Clear the table of slots when a scene brings new tiles. If the tables say that a
 
 The hardware makes a sprite 2, 4 or 8 times larger, and nothing between. Smooth scaling is work done before the scene:
 
-- Choose a row of sizes, each some percent smaller than the last. Draw each thing at each size on the hidden Layer 2 and cut the tiles from there (`scenery.c`, `sprite.c`).
+- Choose a row of sizes, each some percent smaller than the last. Draw each thing at each size on the hidden Layer 2 and cut the tiles from there.
 - Make each size from the nearest larger picture that the original has. Its small pictures are drawn for their size and look better than a reduced large one.
 - During play, a table turns a distance into a size.
 - When the tiles do not fit in their pages, take a larger step between sizes and make them again.
@@ -62,9 +60,9 @@ The aim is a new picture on every frame. A frame is 312 video lines at 50 Hz and
 
 ## Measure first
 
-Read the video line from NextRegs 0x1E and 0x1F, or let the emulator's script take the time when the program reaches a function. For each picture record: the lines from one flip to the moment when the next picture is ready, the frames since the last flip, and the sprites that found no slot. ChaseHQ's `test-game/auto.lua` does this.
+Read the video line from NextRegs 0x1E and 0x1F, or let the emulator's script take the time when the program reaches a function. For each picture record: the lines from one flip to the moment when the next picture is ready, the frames since the last flip, and the sprites that found no slot.
 
-Then build the worst case: a scene with the most of everything that the rules allow, held still by writing the state each frame (`test-game/worst.lua`). Work on that. An average over easy scenes hides the frames that a player notices.
+Then build the worst case: a scene with the most of everything that the rules allow, held still by writing the state each frame. Work on that. An average over easy scenes hides the frames that a player notices.
 
 Time each part of the picture by itself, and start with the one that takes most.
 
@@ -74,11 +72,11 @@ In this order. Each point gives more than those after it.
 
 1. **28 MHz.** SPO/OGE's `main` sets it.
 2. **Rules in steps, apart from the drawing** ([game.md](game.md#time)). A slow picture then costs smoothness and never speed. Put work that happens once a pass, such as the panel, in a picture without a pass.
-3. **Two Layer 2 buffers.** Draw on the hidden one and flip. No drawing races the beam, and nothing is drawn twice to hide it. A panel that never changes is drawn once in both. The sprites have no second set, so change them right after the flip, while the beam is below the play area (`show_picture` in `run.c`).
+3. **Two Layer 2 buffers.** Draw on the hidden one and flip. No drawing races the beam, and nothing is drawn twice to hide it. A panel that never changes is drawn once in both. The sprites have no second set, so change them right after the flip, while the beam is below the play area.
 4. **Work before the scene starts.** Tables for division, projection and size. Rows of the background at each width. Tiles at each size. Play then reads and copies. With 2 MB there is room.
 5. **Draw what changed.** What stands still stays in both buffers. A scrolled background is a copy with another start, or a scroll register. A full redraw is the last choice.
-6. **DMA copies.** `sp_dma_copy` and `sp_dma_fill` of the framework for a block. For many short runs in one picture, a routine that keeps the fixed part of the DMA program and sends only addresses and lengths (`road.c`).
-7. **Assembly, where the measurement says so.** An inner loop that runs for each pixel, row or tile: unroll it, or let the program write the code for a row once and call it for each row (`sprite.c`). Follow the framework's rules for assembly, and keep the C version beside it as a comment.
+6. **DMA copies.** `sp_dma_copy` and `sp_dma_fill` of the framework for a block. For many short runs in one picture, a routine that keeps the fixed part of the DMA program and sends only addresses and lengths.
+7. **Assembly, where the measurement says so.** An inner loop that runs for each pixel, row or tile: unroll it, or let the program write the code for a row once and call it for each row. Follow the framework's rules for assembly, and keep the C version beside it as a comment.
 
 **A DMA length of 0 means 64K.** It writes over all memory that is mapped. The framework's functions refuse 0, and your own DMA programs do not. So compare every computed length with 0 before the start, also one that wraps: 256 in one byte is 0. A run of 256 needs its high byte set to 1.
 

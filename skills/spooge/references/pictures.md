@@ -9,7 +9,7 @@ The mask is your picture XOR the original's. It has nothing that anybody can see
 So there are two kinds of picture:
 
 - **A picture over the original's**: everything that the original has as a bitmap. It has a mask.
-- **A picture that is all yours**: where the original has no bitmap to be masked, such as a scene that it draws with lines and fills. It is data of your own (`SPOOGE/docs/own-data.md`), goes in git, and is drawn from nothing. UrbanUpstart's places are like this, and `tools/art/README.md` there has their design.
+- **A picture that is all yours**: where the original has no bitmap to be masked, such as a scene that it draws with lines and fills. It is data of your own (`SPOOGE/docs/own-data.md`), goes in git, and is drawn from nothing.
 
 ## When the table cannot describe a picture
 
@@ -20,8 +20,8 @@ Packed pictures, and masks in an unusual order, cannot be in `gfx/pictures.json`
 One palette has 256 indexes. Divide them before you draw, because a picture's indexes are in its mask.
 
 - **A common set** for what is in every scene: player, panel, fonts, effects.
-- **A set for each scene or level**. They all have the same indexes, and only one is loaded. ChaseHQ has 128 common indexes and then 96 that every stage gives its own colours.
-- **A range for the program**: sky, bars, lights, colours that change. No picture uses it. ChaseHQ keeps 32.
+- **A set for each scene or level**. They all have the same indexes, and only one is loaded.
+- **A range for the program**: sky, bars, lights, colours that change. No picture uses it.
 - **A palette of its own, all 256 indexes,** for a full screen that is alone: title, loading screen, ending.
 
 Index 227 is transparent in every picture. Layer 2 also hides any index that has the colour 0xE3 (magenta), so give that colour to no other index.

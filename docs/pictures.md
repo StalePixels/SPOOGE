@@ -2,6 +2,8 @@
 
 The original's pictures have one bit for each pixel. You draw a version with up to 256 colours, and SPO/OGE stores the difference between the two, the mask. The NEX has only the mask. On the Next, the program reads the original bytes from the player's own file and puts the mask over them.
 
+To replace the original's pictures completely, with no mask, see [own-data.md](own-data.md#replace-all-the-graphics).
+
 This page takes one picture through all the steps. Every field of `gfx/pictures.json`, every command of `tools/masks.py` and the form of the files are in [gfx/README.md](../template/gfx/README.md), which is also in your game.
 
 ## 1. Find the picture

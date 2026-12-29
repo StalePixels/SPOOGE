@@ -85,3 +85,17 @@ Add the line `extra.c` to `src/main.lst`. Call `extra_read` after `boot_run`, wh
 Join the items into one file with a small program of your own, and put a table of their places at the end of it. Write each place as a negative offset from the end of the file, in 4 bytes. The game reads an entry of the table, and gives the value to `sp_nex_data_seek` as it is. The table has a fixed size, so the game always finds it, and the items can change size with no change to the code.
 
 Packed items make the NEX smaller. The framework unpacks zx7 straight to Layer 2 with [`sp_l2_256_zx7_load_page`](https://github.com/StalePixels/gitinit2gameshit/blob/main/docs/layer2.md#sp_l2_256_zx7_load_page).
+
+## Replace all the graphics
+
+A mask keeps the shapes of the original's picture. When yours must show something else, the pictures are data of your own, and the game never reads the original's.
+
+[SamFox](https://github.com/StalePixels/SamFox) is the example. It is a poker game with seven pictures, and each one is new. The rest still comes from the player's file: the font, the cards, the words, the tables of the computer player and the tune. Its [guide](https://github.com/StalePixels/SamFox/blob/main/tools/art/README.md) has every step:
+
+1. Write in the map when each picture of the original shows, its size, and what ends it.
+2. Draw a new picture for each of these places.
+3. Give the pictures a set in `gfx/pictures.json`, with a palette but no pictures. `load_palette` loads it.
+4. Pack each picture in 8K pages with zx7, and add them to the NEX as [above](#more-than-one-item).
+5. Unpack the pages straight to Layer 2.
+
+Replace also when a mask would show the original. A mask is your picture XOR the original's, and a set pixel of the original is 0xFF. With colours below 128, the top bit of the mask is the original's picture. For a digitised photo, that is the photo.

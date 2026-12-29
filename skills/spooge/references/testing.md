@@ -24,6 +24,12 @@ mame tbblue -hard1 card.img -video none -sound none -seconds_to_run 60 -autoboot
 
 Give every run a time limit, so that no emulator stays behind.
 
+## Wait for a state, never for a time
+
+A test gives the same result in each run. Before the script presses a key or checks something, it waits for a state of the machine: a variable, a text on the screen, or the program reading the keyboard. It looks once a frame. It never acts at a set second, because the program is ready at another moment on a busy computer.
+
+A time is only a limit. A test that reaches it fails, and says what it waited for. The run ends with its last check, so a test made this way is also faster. When a test fails only sometimes, find out why. Do not add time, and do not run it again until it passes.
+
 ## Read memory, not pictures
 
 Let the script read variables and write a text file, and let a Python program judge the file. Screenshots are for questions about the picture itself.
@@ -31,7 +37,7 @@ Let the script read variables and write a text file, and let a Python program ju
 - `build/release/tmp/GAMENAME.map` has the address of every public variable. Read it by name in the script. An address changes with each build.
 - MAME's `program` space of the CPU shows what is mapped at that moment. State in main memory is always there. For a bank, read when the program is in it, or read the physical RAM.
 - Keep what `install_read_tap`, `install_write_tap` and `emu.add_machine_frame_notifier` return in global variables. Lua removes it otherwise, and the script goes quiet.
-- Press keys through the input ports, for some frames each. A tap of one frame can fall between two reads.
+- Press keys through the input ports. Hold each key until the program has read it, then let it go. A tap of one frame can fall between two reads.
 - To reach a late level, write the state from the script. Then the test takes seconds and starts the same each time.
 - Speed is safe to measure in emulated time, whatever the speed of your computer.
 

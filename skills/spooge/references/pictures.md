@@ -9,7 +9,7 @@ The mask is your picture XOR the original's. It has nothing that anybody can see
 So there are two kinds of picture:
 
 - **A picture over the original's**: everything that the original has as a bitmap. It has a mask.
-- **A picture that is all yours**: where the original has no bitmap to be masked, such as a scene that it draws with lines and fills. It is data of your own (`SPOOGE/docs/own-data.md`), goes in git, and is drawn from nothing.
+- **A picture that is all yours**: where the original has no bitmap to be masked, such as a scene that it draws with lines and fills. It is data of your own (`SPOOGE/docs/new-pictures.md`), goes in git, and is drawn from nothing.
 
 ## When the table cannot describe a picture
 

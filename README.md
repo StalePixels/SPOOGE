@@ -59,7 +59,8 @@ Read these in order for a first game:
 6. [In the game](docs/game-code.md): where your code goes, and the calls that load and read.
 7. [Memory](docs/memory.md): the page plan, more banks, and 2 MB.
 8. [Data of your own](docs/own-data.md): data that stays in the NEX until the game needs it.
-9. [Build and share](docs/building.md): debug and release, and what goes on the card.
+9. [New pictures](docs/new-pictures.md): replace the original's pictures completely.
+10. [Build and share](docs/building.md): debug and release, and what goes on the card.
 
 ## Licence
 

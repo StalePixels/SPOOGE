@@ -90,6 +90,8 @@ Packed items make the NEX smaller. The framework unpacks zx7 straight to Layer 2
 
 A mask keeps the shapes of the original's picture. When yours must show something else, the pictures are data of your own, and the game never reads the original's.
 
+[SamFox](https://github.com/StalePixels/SamFox) is the example. It is a poker game with seven pictures, and each one is new. The rest still comes from the player's file: the font, the cards, the words, the tables of the computer player and the tune. Its [guide](https://github.com/StalePixels/SamFox/blob/main/tools/art/README.md) has every step:
+
 1. Write in the map when each picture of the original shows, its size, and what ends it.
 2. Draw a new picture for each of these places.
 3. Give the pictures a set in `gfx/pictures.json`, with a palette but no pictures. `load_palette` loads it.

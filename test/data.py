@@ -3,6 +3,7 @@ operations of test/main.c must leave in RAM. No byte is of a real game."""
 import json
 import os
 import random
+import re
 import struct
 import subprocess
 import sys
@@ -199,10 +200,49 @@ def seen(path):
     return MEMORY.get(os.path.basename(path)) or read(path)
 
 
+def guide():
+    """A text of more than two pages, with CR LF, and each kind of line."""
+    r = random.Random(5)
+    words = ['lamp', 'road', 'a', 'engine', 'of', 'quarter', 'GO', 'x' * 30, '12,', 'the']
+    lines = ['THE FIRST LINE', '', 'S  faster', '  A  slower', 'w' * 66, 'v' * 67, 'u' * 66 + '   ', 'y' * 200,
+             '    ' + 'z' * 90, 'A LINE IN CAPITALS THAT IS LONGER THAN ONE ROW OF THE SCREEN, SO IT IS NOT A HEADING',
+             'tab\there', 'caf\xe9 \x80 \xff', 'one long line with words: ' + ' '.join(r.choice(words) for _ in range(300))]
+    while sum(map(len, lines)) < 20000:
+        lines.append(' '.join(r.choice(words) for _ in range(r.randrange(40))))
+    return '\r\n'.join(lines + ['THE LAST LINE', '']).encode('latin-1')
+
+
+def text_rows(text, width=66, most=1024):
+    """The rows that text_reader makes of a text: (66 characters, is it a heading)."""
+    rows = []
+    lines = re.split(rb'\r\n|\n|\r', text[:32767])
+    if not lines[-1]:
+        lines.pop()
+    for raw in lines:
+        line = ''.join(' ' if c < 32 else '?' if c > 127 else chr(c) for c in raw)
+        parts = []
+        while len(line.rstrip(' ')) > width:
+            # the last space after a word, in the row or next to its end
+            cut = max((i for i in range(width + 1) if line[i] == ' ' and line[:i].strip(' ')), default=-1)
+            if cut < 0:
+                parts.append(line[:width])
+                line = line[width:]
+            elif cut == width:
+                parts.append(line[:width])
+                line = line[width:].lstrip(' ')
+            else:
+                parts.append(line[:cut])
+                line = line[cut + 1:]
+        parts.append(line[:width])
+        head = len(parts) == 1 and re.search('[A-Z]', line) and not re.search('[a-z]', line)
+        rows += [(p.ljust(width), bool(head)) for p in parts]
+    return rows[:most]
+
+
 def originals(folder):
     """Writes the files. Returns the path of each one."""
     files = {'GAME.TAP': tap(1), 'GAME B.DSK': dsk(2), 'EVEN.BIN': random.Random(3).randbytes(8192),
-             'ODD.DAT': random.Random(4).randbytes(12345), **SNAPSHOTS}
+             'ODD.DAT': random.Random(4).randbytes(12345), 'GUIDE.TXT': guide(), **SNAPSHOTS}
     for name, data in files.items():
         write(os.path.join(folder, name), data)
     return {name: os.path.join(folder, name) for name in files}

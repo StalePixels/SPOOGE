@@ -7,7 +7,7 @@ path/to/SPOOGE/spooge.py lib list
 path/to/SPOOGE/spooge.py lib add orig8 orig_copy
 ```
 
-`lib add` copies the files of each function to `src/`, and adds them to the file lists of the game. It also adds what the function calls, from this library and from the framework. There is no bank to choose, because all of them must be in main memory. The part of `own_load` that reads the card goes in page `disk`.
+`lib add` copies the files of each function to `src/`, and adds them to the file lists of the game. It also adds what the function calls, from this library and from the framework. Most of them must be in main memory, so there is no bank to choose. The part of `own_load` that reads the card goes in page `disk`. `start_menu` and `text_reader` go in a page or a bank of yours, which you name with `--in`.
 
 The copies are yours to change. `lib add` never writes over a file that is there, and when it stops with an error it changes nothing.
 
@@ -20,6 +20,9 @@ For functions that do not need an original, such as sprites and Layer 2, use the
 | `own_load` | `own_load` | `own/own.h` |
 | `files_on` | `files_on`, `files_off` | `files/files.h` |
 | `spend_frame` | `SPEND`, `spend_start`, `spend_tick`, `spend_frame`, `spend_sync` | `spend/spend.h` |
+| `start_menu` | `start_menu`, `start_menu_page`, and `text_screen` | `start_menu/start_menu.h` |
+| `text_reader` | `text_reader`, `readme_load`, and `text_screen` | `text_reader/text_reader.h` |
+| `text_screen` | the screen that the menu and the reader share | `text_screen/text_screen.h` |
 
 ## The original's memory
 
@@ -110,6 +113,119 @@ for (;;) {
 - Interrupts must be on, with `spend_tick` in the handler. Without it, `spend_frame` never returns.
 - Call `spend_sync` after work that is not in `SPEND`, such as a load. If not, the game leaves out pictures to catch up. The count of late frames is right up to 127.
 - Give `SPEND` the time of a whole routine, not of each instruction.
+
+## A menu before the game
+
+`start_menu` shows a list of items before the game starts. The choices of the player go to variables of yours. `text_reader` shows a text, such as the instructions, and `readme_load` reads the `README.TXT` that is beside the NEX.
+
+Give them an 8K page, or a 16K bank that has room:
+
+```
+python3 lib/gitinit2gameshit/tools/sp.py bank add front 31 --page
+path/to/SPOOGE/spooge.py lib add start_menu text_reader --in front
+```
+
+Add the line `front.c` to `src/front/front.lst`. The tables and their texts are in the page too. `src/front/front.c`:
+
+```c
+#include "mem/mem.h"
+#include "spooge.h"
+#include "start_menu/start_menu.h"
+#include "text_reader/text_reader.h"
+#include "front/front.h"
+
+static const char * const speeds[] = { "Slow", "Normal", "Fast" };
+static const char * const themes[] = { "Day", "Night" };
+static const uint8_t colours[] = { 0x1C,0, 0xFC,0, 0xE0,0,  0x02,0, 0x4A,0, 0xFF,1 };
+
+static const start_item_t cheat_items[] = {
+    START_SWITCH("Lives", &cheat_lives),
+    START_CHOICE("Speed", &cheat_speed, speeds, 3)
+};
+static const start_menu_t cheats = { "CHEATS", cheat_items, 2 };
+
+static const start_item_t items[] = {
+    START_GAME("Start"),
+    START_TEXT("README", &readme),
+    START_MENU("Cheats", &cheats),
+    START_COLOURS("Colours", &theme, themes, 2, colours, 3)
+};
+static const start_menu_t menu = { "MY GAME", items, 4 };
+
+void *front_run(void)
+{
+    sp_far8_ptr(readme_load, &readme, SPO_PAGE_DISK);
+    return start_menu(&menu);
+}
+```
+
+`src/front/front.h` declares what the other banks read, and `src/main.c` has it, in main memory:
+
+```c
+uint8_t cheat_lives, cheat_speed = 1, theme;
+text_file_t readme = { 60 };                /* a free page for the text */
+
+sp_far8(boot_run, SPO_PAGE_BOOT);
+sp_far8(front_run, 31);                     /* sp_far16 for a bank */
+```
+
+### The items
+
+| Item | What it does |
+|---|---|
+| `START_GAME(label)` | `start_menu` returns |
+| `START_PAGE(label, page, data)` | calls `page(data)`, a function of yours in the same page or bank. It returns 0 for the menu, or another value to start the game |
+| `START_MENU(label, menu)` | opens another menu |
+| `START_TEXT(label, text)` | opens a text. With a length of 0, the item is not there |
+| `START_SWITCH(label, variable)` | "Off" and "On", 0 and 1 |
+| `START_CHOICE(label, variable, names, count)` | one of `count` names, from 0 |
+| `START_COLOURS(label, variable, names, count, colours, each)` | the same, with `each` colours in the row under the name. `colours` has those of the first name, then those of the second |
+
+- A variable is a `uint8_t` in main memory. It must have a right value before the menu, and the menu shows that value.
+- A menu shows 10 items at most, without those that are left out. A label has 13 characters. The name of a value has 20 characters, and the menu leaves out the rest of a longer one.
+- A value has 8 colours at most. Each is 2 bytes: RRRGGGBB, then the low bit of blue, 0 or 1. A colour with 0xE3 as its first byte is transparent, unless the game has another transparent colour.
+- The keys are Q, A, O, P or the cursor keys, ENTER, and SPACE to go back.
+
+### The text
+
+A `text_file_t` has the first page of the text, and its length. Put it in main memory, because page `disk` and `orig_read` write in it or need its values.
+
+`readme_load` sets the length to 0 when `README.TXT` is missing, empty, longer than 8192 bytes, or cannot be read. The menu then leaves the item out. The name is not checked against a size or a CRC32, and any bytes are safe.
+
+For another text, such as an original file with the instructions, read it yourself. File 1 is `[file2]` of `game.cfg`, and the request is in main memory:
+
+```c
+orig_read_t guide_read = { 1, 0, 0, 61, 0 };
+text_file_t guide = { 61 };
+
+guide_read.len = (uint16_t)orig_maps[1].size;
+if (sp_far8_ptr(orig_read, &guide_read, SPO_PAGE_DISK) == SPO_OK)
+    guide.length = guide_read.len;
+```
+
+With [`optional = yes`](game-cfg.md#an-optional-file) in `[file2]`, the game also starts when the file is missing and there is no WiFi. Its size is then 0, so this code makes the length 0 and the menu leaves the item out.
+
+- The reader shows 32767 bytes and 1024 rows at most, and leaves out the rest. The text can go on into the next pages.
+- A row has 66 characters. A longer line goes on in the next row, after a space when there is one. Spaces inside a line stay as they are.
+- A line ends with LF, CR or both. Codes below 32 show as a space, and codes above 127 as `?`.
+- A line in capitals, with no small letters, has the colour `title`.
+- The reader also works with no menu: call `text_reader` with the address of a `text_file_t`.
+
+### What they use
+
+Call them after `boot_run`, before the game changes the screen or uses page 40 again. The functions of `text_screen` in that page do a part of the work. Interrupts must be off, as `boot_run` leaves them, and the ROM must be in MMU0 and MMU1.
+
+| | While it shows | After it |
+|---|---|---|
+| MMU2 | the text, in the reader only | put back |
+| MMU3 | page 11 | put back |
+| MMU6 | page 40 or 41, for a call | put back |
+| Layer 2 | off | shows again, if it did before |
+| NextReg 0x6B, 0x6C, 0x6E, 0x6F | the tilemap, 40 or 80 columns in text mode | put back |
+| page 11 | the map at 0x6000, the letters at 0x7400, the rows of the reader at 0x7800 | not put back |
+| tilemap palette 0 | entries 0 to 7, and 16 to 175 for the colours of a value | not put back |
+
+The colours are `background`, `text`, `title`, `key` and `bar_background` of `game.cfg`. They do not set the tilemap's scroll and clip window, which must be as `boot_run` leaves them. Rows 0 and 31 stay empty, because a display at 60 Hz does not show them.
 
 ## Tools for the original
 

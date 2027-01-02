@@ -65,10 +65,10 @@ class Game:
     """A game from spooge.py, with changes to its game.cfg, and its build."""
 
     def __init__(self, name, files, settings=(), pictures=False, own_main=False, add=(),
-                 tables=data.TABLES, library=False):
+                 tables=data.TABLES, library=False, menu=None):
         self.name, self.files = name, [*files, *add]
         self.settings, self.pictures, self.own_main, self.add = settings, pictures, own_main, add
-        self.tables, self.library = tables, library
+        self.tables, self.library, self.menu = tables, library, menu
         self.folder = os.path.join(RUNS, 'games', name, name)
         self.lock = threading.Lock()
         self.stages = {}
@@ -84,7 +84,7 @@ class Game:
     def make(self):
         """The output of make has one line for each step, and no warning."""
         for line in command(['make'], self.folder).splitlines():
-            if not re.match(r'  (CFG|PACK|CC|LINK|NEX) |Bank \d+, \d+ gap bytes free', line):
+            if not re.match(r'  (CFG|PACK|CC|LINK|NEX) |Bank \d+(, \d+ (gap|head|tail) bytes free)+$', line):
                 raise RuntimeError(f'{self.name}: make says: {line}')
 
     def once(self, stage, work):
@@ -124,10 +124,13 @@ class Game:
         if self.library:
             for name, content in OWN_FILES.items():
                 write(os.path.join(self.folder, 'gfx', 'own', name), content)
-            command([sys.executable, SPOOGE, 'lib', 'add', *spooge.library()], self.folder)
+            names = [n for n, part in spooge.library().items() if 'page' not in part]
+            command([sys.executable, SPOOGE, 'lib', 'add', *names], self.folder)
             for function in ('sp_irq_im2_on', 'sp_irq_isr'):
                 command([sys.executable, 'lib/gitinit2gameshit/tools/sp.py', 'lib', 'add', function, 'main'], self.folder)
             shutil.copy(os.path.join(HERE, 'library.c'), os.path.join(self.folder, 'src', 'main.c'))
+        if self.menu:
+            self.menu_add()
         if self.own_main:
             shutil.copy(os.path.join(HERE, 'main.c'), os.path.join(self.folder, 'src', 'main.c'))
         self.make()
@@ -138,6 +141,26 @@ class Game:
         self.expected = {}
         if self.pictures:
             self.expected['blank'] = data.Expected(self.folder, ORIGINALS, None)
+
+    def menu_add(self):
+        """The menu and the reader, in a page or a bank of their own."""
+        def sp(*argv):
+            command([sys.executable, 'lib/gitinit2gameshit/tools/sp.py', *argv], self.folder)
+        if self.menu == 'page':
+            sp('bank', 'add', 'start', '31', '--page')
+            call = 'sp_far8(f, 31)'
+        else:
+            sp('bank', 'add', 'start', '16')
+            sp('lib', 'add', 'sp_far16', 'main')
+            call = 'sp_far16(f, SP_BANK16(16))'
+        command([sys.executable, SPOOGE, 'lib', 'add', 'start_menu', 'text_reader', '--in', 'start'], self.folder)
+        sp('lib', 'add', 'sp_pal_9bit_save', 'main')
+        source = os.path.join(self.folder, 'src')
+        write(os.path.join(source, 'start', 'where.h'), f'void *front_page(void);\n#define START_CALL(f) {call}\n'.encode())
+        shutil.copy(os.path.join(HERE, 'menu_page.c'), os.path.join(source, 'start'))
+        shutil.copy(os.path.join(HERE, 'menu.c'), os.path.join(source, 'main.c'))
+        path = os.path.join(source, 'start', 'start.lst')
+        write(path, read(path) + b'menu_page.c\n')
 
     def art_now(self):
         # make compares times in whole seconds
@@ -161,12 +184,12 @@ class Game:
 
 
 LOCAL = [('server', 'host', '127.0.0.1'), ('server', 'port', PORT)]
-FOLDERS = {'GAME.TAP': '/test files/first one', 'GAME B.DSK': '/disks/side a+b', 'EVEN.BIN': '/even', 'ODD.DAT': '/odd'}
+FOLDERS = {'GUIDE.TXT': '/texts', 'GAME.TAP': '/test files/first one', 'GAME B.DSK': '/disks/side a+b', 'EVEN.BIN': '/even', 'ODD.DAT': '/odd'}
 PATHS = {name: f'{folder}/{name}' for name, folder in FOLDERS.items()}
 PATH = PATHS['GAME.TAP']
 COLOURS = {'background': 0x01, 'text': 0x9E, 'title': 0xFC, 'bar': 0x1C, 'bar_background': 0x49, 'error': 0xE1,
            'key': 0x77}
-TAP, DSK, EVEN, ODD = 'GAME.TAP', 'GAME B.DSK', 'EVEN.BIN', 'ODD.DAT'
+TAP, DSK, EVEN, ODD, GUIDE = 'GAME.TAP', 'GAME B.DSK', 'EVEN.BIN', 'ODD.DAT', 'GUIDE.TXT'
 
 # real files: the folder on the public server, and the variable with the same
 # file on this computer
@@ -202,6 +225,10 @@ GAMES = {g.name: g for g in (
          pictures=True, own_main=True, tables=data.SNAPSHOT_TABLES),
     Game('lib', [TAP], library=True),
     Game('libpics', [TAP, DSK], [('loading', 'place', f'{data.TAP_SCREEN}:{data.SCREEN}')], pictures=True, library=True),
+    # the second file is optional, and the third one is not
+    Game('extra', [TAP, GUIDE, EVEN], [*LOCAL, ('file2', 'nbn_path', FOLDERS[GUIDE] + '\noptional = yes')], own_main=True),
+    Game('menupage', [TAP, GUIDE], [('loading', 'place', f'{data.TAP_SCREEN}:{data.SCREEN}'), ('file2', 'nbn_path', '\noptional = yes')], menu='page'),
+    Game('menubank', [TAP, GUIDE], [('loading', 'place', f'{data.TAP_SCREEN}:{data.SCREEN}'), ('file2', 'nbn_path', '\noptional = yes')], menu='bank'),
     # the server of game.cfg as spooge.py writes it
     Game('live', list(LIVE), [*((f'file{n}', 'nbn_path', path) for n, (path, _) in enumerate(LIVE.values(), 1)),
                               ('loading', 'file', 2), ('loading', 'place', f'{LIVE_SCREEN}:{data.SCREEN}')]),
@@ -376,6 +403,27 @@ class Job:
         self.screens_right(events)
         return events
 
+    def steps(self, name, lines):
+        """A run with the steps of pinesy-harness, and no probe. Returns True when
+        every step is complete."""
+        self.count += 1
+        scenario = os.path.join(self.folder, f'{self.count}-{name}.scn')
+        write(scenario, '\n'.join(['autostart REM the card has its own', 'no-network', 'mame -nothrottle',
+                                   f'map {self.game.map}', 'steps', *lines, '']).encode())
+        env = dict(os.environ, PINESY_HARNESS_RUNS=os.path.join(self.folder, 'runs'), PINESY_HARNESS_IMAGES=IMAGES)
+        env.pop('PINESY_HARNESS_PROBE', None)
+        with emulators:
+            done = subprocess.run([sys.executable, os.path.join(HARNESS, 'run.py'), scenario, '--image', self.image],
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.out = os.path.realpath(os.path.join(self.folder, 'runs', f'{self.count}-{name}', 'latest'))
+        write(os.path.join(self.folder, f'{self.count}-{name}.log'), done.stdout.encode())
+        self.lines.append(f'  run {name}')
+        return self.check('the run ends, with every step done', done.returncode == 0,
+                          f'exit {done.returncode}, {self.out}\n{done.stdout[-2500:]}')
+
+    def dumped(self, name):
+        return read(os.path.join(self.out, f'dump-{name}.bin'))
+
     def screens_right(self, e):
         """What is true of every screen, in every run."""
         cfg = self.game.cfg
@@ -511,6 +559,24 @@ def tools(j):
     call('lib add of another one keeps a changed file', 0, 'orig16.c: new', [*lib, 'add', 'orig16'], game)
     j.check('the changed file is there', read(path).endswith(b'/* mine */\n'))
 
+    sp = [sys.executable, 'lib/gitinit2gameshit/tools/sp.py', 'bank', 'add']
+    once = sources()
+    call('lib add of a function for a page, with no page', 1, 'give its name with --in', [*lib, 'add', 'start_menu'], game)
+    call('lib add with a page that is not there', 1, 'no page or bank front', [*lib, 'add', 'start_menu', '--in', 'front'], game)
+    j.check('a refusal changes nothing', sources() == once)
+    command([*sp, 'front', '31', '--page'], game)
+    command([*sp, 'other', '16'], game)
+    call('lib add in a page', 0, 'src/front/front.lst: ../start_menu/start_menu.c', [*lib, 'add', 'start_menu', '--in', 'front'], game)
+    once = sources()
+    call('lib add in another bank, of a file that is in the page', 1, 'is in src/front/front.lst already',
+         [*lib, 'add', 'text_reader', '--in', 'other'], game)
+    j.check('a refusal changes nothing', sources() == once)
+    call('lib add of the reader in the same page', 0, 'text_reader.c: new', [*lib, 'add', 'text_reader', '--in', 'front'], game)
+    for page, file in (('front', '../text_reader/text_reader.c'), ('disk', '../text_reader/readme_load.c'),
+                       ('boot', '../text_screen/text_screen.c')):
+        entries = read(os.path.join(game, 'src', page, page + '.lst')).decode().split()
+        j.same(f'{page}.lst has {file} once', entries.count(file), 1)
+
     dis = [sys.executable, 'tools/dis.py']
     call('dis.py with no block', 1, 'give a --block', dis, game)
     call('dis.py', 0, '5 instructions, 13 bytes', [*dis, '--block', f'5:{len(code)}:0x8000', '8000'], game)
@@ -566,6 +632,18 @@ def snapshots(j, refused):
         except data.config.ConfigError as e:
             said = str(e)
         j.check(f'game.cfg with {what}', says in said, said)
+    for what, old, new, says in (
+            ('a wrong optional', '[file1]\n', '[file1]\noptional = maybe\n', "[file1] optional: 'maybe' is not yes or no"),
+            ('an optional file with the loading screen', '[file1]\n', '[file1]\noptional = yes\n', 'has the loading screen'),
+            ('optional files only', '\nname = ', '\noptional = yes\nname = ', 'at least one file')):
+        try:
+            data.config.Config(text.replace(old, new))
+            said = 'nothing'
+        except data.config.ConfigError as e:
+            said = str(e)
+        j.check(f'game.cfg with {what}', says in said, said)
+    j.check('CFG_OPTIONAL is in a game with an optional file only', [b'CFG_OPTIONAL' in read(os.path.join(
+        GAMES[name].build().folder, 'src', 'config.h')) for name in ('own', 'get', 'extra')] == [False, False, True])
     j.check('a game with no snapshot has no code for one', not re.search(rb'_snapshot_|_expand', read(
         GAMES['own'].map) + read(GAMES['get'].map)))
     j.check('a game with one has it', b'_snapshot_unpack' in read(game.map))
@@ -907,6 +985,243 @@ def library_job(game):
     return job
 
 
+def menu_rows(title, items, at, first=True):
+    """The rows of a menu of start_menu that have text: {row: (text, attribute)}.
+    items has (label, value)."""
+    rows = {4: '    ' + title, 29: '    Q Up   A Down   O P Change', 30: '    ENTER Select' + ('' if first else '   SPACE Back')}
+    for n, (label, value) in enumerate(items):
+        rows[8 + 2 * n] = ('    ' + label.ljust(14) + value).rstrip()
+    return rows, 8 + 2 * at
+
+
+def menu_job(game):
+    """start_menu and text_reader: the items by their keys, then README.TXT as it can be on a card."""
+    def job(j):
+        g = GAMES[game].build()
+        names = {line.split()[0]: int(line.split('$')[1].split()[0], 16) for line in open(g.map) if '; addr' in line}
+        guide = data.text_rows(read(ORIGINALS[GUIDE]))
+        sample = (b'MY GAME\n\nA paragraph that is not wrapped, ' + b'with words that go on and on ' * 9 +
+                  b'\n\nCONTROLS\n\nS  faster\nCAPS SHIFT  slower\n')
+        main = [('Start', ''), ('README', ''), ('Guide', ''), ('Cheats', ''), ('Colours', 'Day')]
+        night = main[:4] + [('Colours', 'Night')]
+        plain = [item for item in main if item[0] != 'README']
+
+        def dump(name):
+            return ['osready', f'dump 5:0x2000 5120 {name}']
+
+        def variables(name):
+            return [f'dump 0x{names["_" + v]:04X} 1 {name}-{v}' for v in ('cheat_lives', 'cheat_time', 'theme')]
+
+        def menu_right(name, title, items, at, first=True):
+            raw = j.dumped(name)[:2560]
+            rows, bar = menu_rows(title, items, at, first)
+            got = {n: raw[n * 80:n * 80 + 80:2].decode('latin-1').rstrip() for n in range(32)}
+            j.same(f'{name}: the menu', {n: t for n, t in got.items() if t}, rows)
+            j.same(f'{name}: the bar', [n for n in range(32) if raw[n * 80 + 7] == 6], [bar])
+
+        def text_right(name, rows, first):
+            raw = j.dumped(name)
+            got = []
+            for n in range(2, 28):
+                cells = raw[n * 160 + 14:n * 160 + 14 + 132]
+                got.append((cells[::2].decode('latin-1'), cells[1] == 2, len(set(cells[1::2]))))
+            want = [(t, h, 1) for t, h in rows[first:first + 26]]
+            want += [(' ' * 66, False, 1)] * (26 - len(want))
+            wrong = [(n, a, b) for n, (a, b) in enumerate(zip(got, want)) if a != b]
+            j.check(f'{name}: the text from row {first}', not wrong, wrong[:2])
+            j.same(f'{name}: nothing in the rows that 60 Hz does not show', set(raw[:160:2] + raw[31 * 160::2]), {32})
+
+        def start(name):
+            """ENTER on Start, and what the menu puts back."""
+            return ['ostype {ENTER}', 'wait var _test_stage 02 a5', *variables(name), f'dump 0x{names["_test_before"]:04X} 11 before',
+                    f'dump 0x{names["_test_after"]:04X} 11 after', f'dump 0x{names["_test_palette"]:04X} 512 palette']
+
+        def started(name, *want):
+            j.same(f'{name}: the variables', tuple(j.dumped(f'{name}-{v}')[0] for v in ('cheat_lives', 'cheat_time', 'theme')), want)
+            j.same(f'{name}: the registers and the MMU slots are as before', j.dumped('after'), j.dumped('before'))
+            j.same(f'{name}: Layer 2 shows again', j.dumped('after')[0] & 0x80, 0x80)
+
+        begin = ['limit 90', 'wait var _test_stage 01 a5', 'limit 30']
+        files = {name: read(ORIGINALS[name]) for name in g.files}
+        j.card(game, {**files, 'README.TXT': sample})
+        pages, last, tail = [], len(guide) - 26, []
+        for n in range(3):
+            pages += ['ostype p', *dump(f'page{n}')]
+        for _ in range(-(-last // 25)):
+            tail += ['ostype p', 'osready']
+        if j.steps('items', [
+                *begin, *dump('menu'), 'check nextreg 69 00 80', *variables('first'),
+                'ostype q', *dump('top'),
+                # the page of a text, and back
+                'ostype a', 'ostype {ENTER}', *dump('readme'), 'ostype a', *dump('short'), 'ostype {SPACE}', *dump('back'),
+                # a longer one: its start, lines and pages down, its end, and up again
+                'ostype a', 'ostype {ENTER}', *dump('guide'), 'ostype a', *dump('line1'), 'ostype {DOWN}', *dump('line2'),
+                'ostype q', 'ostype {UP}', 'ostype q', *dump('line0'), *pages, 'ostype o', *dump('pageup'), *tail, *dump('end'),
+                'ostype a', *dump('over'), 'ostype q', *dump('endup'), 'ostype {SPACE}',
+                # a menu in the menu: on/off, and a choice that goes round
+                'ostype a', 'ostype {ENTER}', *dump('cheats'), 'ostype {ENTER}', *dump('on'), *variables('on'),
+                'ostype o', *dump('off'), *variables('off'), 'ostype p', 'ostype a', 'ostype p', *dump('round'), *variables('round'),
+                'ostype o', 'ostype {LEFT}', *dump('left'), *variables('left'), 'ostype {SPACE}', *dump('from'),
+                # colours
+                'ostype a', *dump('day'), 'ostype {ENTER}', *dump('longest'), 'ostype p', *dump('night'), 'ostype p', *dump('too-long'), 'ostype o', 'ostype a', *dump('bottom'),
+                'ostype qqqq', *dump('up'), *start('end')]):
+            menu_right('menu', 'TEST GAME', main, 0)
+            menu_right('top', 'TEST GAME', main, 0)
+            menu_right('back', 'TEST GAME', main, 1)
+            text_right('readme', data.text_rows(sample), 0)
+            text_right('short', data.text_rows(sample), 0)
+            for name, first in (('guide', 0), ('line1', 1), ('line2', 2), ('line0', 0), ('page0', 25), ('page1', 50),
+                                ('page2', 75), ('pageup', 50), ('end', last), ('over', last), ('endup', last - 1)):
+                text_right(name, guide, first)
+            j.same('the first line, and the last one', (guide[0], guide[-1]),
+                   (('THE FIRST LINE'.ljust(66), True), ('THE LAST LINE'.ljust(66), True)))
+            for name, at, lives, time_, value in (('cheats', 0, 'Off', 'Long', None), ('on', 0, 'On', 'Long', (1, 2, 0)),
+                                                  ('off', 0, 'Off', 'Long', (0, 2, 0)), ('round', 1, 'On', 'Short', (1, 0, 0)),
+                                                  ('left', 1, 'On', 'Normal', (1, 1, 0))):
+                menu_right(name, 'CHEATS', [('Lives', lives), ('Time', time_)], at, False)
+                if value:
+                    j.same(f'{name}: the variables', tuple(j.dumped(f'{name}-{v}')[0] for v in ('cheat_lives', 'cheat_time', 'theme')), value)
+            menu_right('from', 'TEST GAME', main, 3)
+            menu_right('day', 'TEST GAME', main, 4)
+            menu_right('night', 'TEST GAME', night, 4)
+            menu_right('bottom', 'TEST GAME', night, 4)
+            menu_right('up', 'TEST GAME', night, 0)
+            menu_right('longest', 'TEST GAME', main[:4] + [('Colours', 'Twenty letters name.')], 4)
+            menu_right('too-long', 'TEST GAME', main[:4] + [('Colours', 'A name that is longe')], 4)
+            colours = [(8 + 4 * 8 + n) * 2 for n in range(4)]
+            for name in ('day', 'longest', 'night', 'too-long'):
+                raw = j.dumped(name)
+                j.same(f'{name}: the attributes of the item, and of the colours under it',
+                       (list(raw[16 * 80 + 1:17 * 80:2]), list(raw[17 * 80 + 1:18 * 80:2])),
+                       ([0] * 3 + [6] * 35 + [0] * 2, [0] * 18 + [c for c in colours for _ in range(2)] + [0] * 14))
+            started('end', 1, 1, 2)
+            palette = j.dumped('palette')
+            j.same('the colours are in the palette', [palette[c * 2:c * 2 + 2].hex() for c in colours], ['1000', '2001', '9200', '9201'])
+
+        def readme(name, content, *more):
+            if 'README.TXT' in j.there:
+                j.remove('README.TXT')
+            if content is not None:
+                j.put('README.TXT', content)
+            good = j.steps(name, [*begin, *dump('menu'), *more, *start('end')])
+            if good:
+                started('end', 0, 2, 0)
+            return good
+        shows = ['ostype a', 'ostype {ENTER}', *dump('text'), 'ostype {SPACE}', 'ostype q', 'osready']
+        for name, content in (('absent', None), ('too-large', b'A line\n' * 1171), ('empty', b'')):
+            if readme(name, content):
+                menu_right('menu', 'TEST GAME', plain, 0)
+        noise = bytes((i * i * 7 + (i >> 3)) & 255 for i in range(8192))
+        for name, content in (('largest', noise), ('one-line', b'q' * 8192), ('new-lines', b'\n' * 8191 + b'x')):
+            if readme(name, content, *shows):
+                menu_right('menu', 'TEST GAME', main, 0)
+                text_right('text', data.text_rows(content), 0)
+        # the second original file is optional, with no download
+        j.remove(GUIDE)
+        if j.steps('no-guide', [*begin, *dump('menu'), *start('end')]):
+            menu_right('menu', 'TEST GAME', [item for item in main if item[0] != 'Guide'], 0)
+        j.card_same('the card is as it was')
+    return job
+
+
+EXTRA_READS = [(0, 1234, 300), (1, 5, 200), (2, 4000, 400)]       # file, offset, bytes
+# the module leaves its WiFi network: AT+CWQAP to the UART
+LEAVE_WIFI = [': '.join(f'OUT 4923,{c}' for c in b'AT+CWQAP\r\n'), 'PAUSE 50']
+
+
+def extra_card(j, guide=None, before=()):
+    """A card for the game with an optional file, and the reads of test/main.c."""
+    ops = b''.join(struct.pack('<BBIHBH', ord('R'), file, pos, n, 110 + file, 0).ljust(16, b'\0') for file, pos, n in EXTRA_READS)
+    files = {TAP: read(ORIGINALS[TAP]), EVEN: read(ORIGINALS[EVEN]), 'OPS.BIN': ops}
+    if guide is not None:
+        files[GUIDE] = guide
+    j.card('extra', files, before=before)
+
+
+def extra_right(j, there):
+    """The sizes of the files, and what each read gives."""
+    sizes = [len(read(ORIGINALS[n])) for n in j.game.files]
+    j.same('orig_maps has the size of each file, and an absent one is closed', maps(j), [sizes[0], sizes[1] if there else 'closed', sizes[2]])
+    at = next(int(line.split('$')[1].split()[0], 16) for line in open(j.game.map) if line.startswith('_orig_maps '))
+    size = struct.unpack_from('<I', read(os.path.join(j.out, 'main.bin')), at - 0x8000 + 13 + 5)[0]
+    j.same('the size of the optional file', size, sizes[1] if there else 0)
+    ram = read(os.path.join(j.out, 'pages.bin'))
+    results = ram[(data.RESULTS - data.PAGES[0]) * data.PAGE:][:48:16]
+    j.same('the results of the reads', list(results), [0, 0 if there else data.SPO_READ, 0])
+    for file, pos, n in EXTRA_READS:
+        if file != 1 or there:
+            j.check(f'the bytes of file {file}', ram[(110 + file - data.PAGES[0]) * data.PAGE:][:n] ==
+                    read(ORIGINALS[j.game.files[file]])[pos:pos + n])
+
+
+def extra(j):
+    """An optional file: no module, no WiFi network, the download, and the file on the card."""
+    def waited(e):
+        """How long the start-up looks for the WiFi."""
+        s = e.of('Connecting')[0]
+        j.lines.append(f'  time   {e.screens[e.screens.index(s) + 1].start - s.start:.2f} s')
+    j.serve({PATHS[GUIDE]: ORIGINALS[GUIDE]})
+    without = [('Checking', TAP), ('Connecting', GUIDE), ('Checking', EVEN)]
+    extra_card(j)
+    for name, more in (('no-module', '-rs232_esp ""'),):
+        e = j.run(name, 'off done', network=False, mame=more)
+        j.shown(e, *without)
+        j.errors(e, '', 0)
+        waited(e)
+        extra_right(j, False)
+        j.card_same('the card is as it was')
+    for bios in ('at11', 'at040', 'at21'):
+        extra_card(j, before=LEAVE_WIFI)
+        e = j.run(f'no-wifi-{bios}', 'off done', mame=f'-rs232_esp esp8266_at,bios={bios}')
+        j.shown(e, *without)
+        waited(e)
+        extra_right(j, False)
+        j.card_same('the card is as it was')
+    j.same('the server saw no link', j.seen('link'), [])
+    extra_card(j)
+    e = j.run('download', 'off done')
+    j.shown(e, ('Checking', TAP), *((s, GUIDE) for s in ('Connecting', 'Downloading', 'Checking')), ('Checking', EVEN))
+    extra_right(j, True)
+    j.card_same('the file is the one of the server', files={GUIDE: read(ORIGINALS[GUIDE])})
+    links = len(j.seen('link'))
+    e = j.run('present', 'off done')
+    j.shown(e, ('Checking', TAP), ('Checking', GUIDE), ('Checking', EVEN))
+    extra_right(j, True)
+    j.same('with the file there, no link', len(j.seen('link')), links)
+    j.card_same('the card is as it was')
+
+
+def extra_errors(j):
+    """An optional file with WiFi: a failed download is an error. So is a wrong file on the card."""
+    good = read(ORIGINALS[GUIDE])
+    wrong = os.path.join(j.folder, 'wrong.txt')
+    write(wrong, data.other(good))
+    connecting, downloading, checking = ((s, GUIDE) for s in ('Connecting', 'Downloading', 'Checking'))
+    start = ('Checking', TAP)
+    j.port = free_port()
+    extra_card(j)
+    text = ('Cannot connect to the server', GUIDE)
+    e = j.run('no-server', 'error 1 enter error 2')
+    j.shown(e, *[start, connecting, text] * 2)
+    j.card_same('nothing is written')
+    j.serve({PATHS[GUIDE]: ORIGINALS[GUIDE]}, 'refuse')
+    extra_card(j)
+    e = j.run('refused', 'error 1')
+    j.shown(e, start, connecting, ('The server does not have the file', GUIDE))
+    j.card_same('nothing is written')
+    j.serve({PATHS[GUIDE]: wrong})
+    extra_card(j)
+    e = j.run('bad-crc', 'error 1')
+    j.shown(e, start, connecting, downloading, checking, f'{GUIDE} is not the right file')
+    j.card_same('the download leaves nothing')
+    for name, content, want in (('wrong-crc', data.other(good), [checking, f'{GUIDE} is not the right file']),
+                                ('wrong-size', good[:-1], [f'{GUIDE} is the wrong size'])):
+        j.put(GUIDE, content)
+        e = j.run(name, 'error 1', network=False, mame='-rs232_esp ""')
+        j.shown(e, start, *want)
+        j.card_same('the wrong file is as it was')
+
+
 def broken(j):
     """A .z80 with no CRC32 in game.cfg that cannot be unpacked, then a good one."""
     g = GAMES['snap'].build()
@@ -981,6 +1296,8 @@ JOBS = {
     'art-tape': pictures_job('tape', 'art'), 'blank-tape': pictures_job('tape', 'blank'),
     'art-disk': pictures_job('disk', 'art'), 'art-snap': pictures_job('snap', 'art'), 'broken': broken,
     'library': library_job('lib'), 'library-pictures': library_job('libpics'), 'tools': tools,
+    'optional': extra, 'optional-errors': extra_errors,
+    'menu-page': menu_job('menupage'), 'menu-bank': menu_job('menubank'),
     'generator': generator,
 }
 

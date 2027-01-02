@@ -22,7 +22,7 @@ finished PNGs. Masks and palettes are tracked.
 - `gfx/own/` has data of our own, for `own_load`. `make` writes the numbers of its files in
   `src/disk/own.h`.
 - `spooge.py lib add` of SPO/OGE adds library functions: the original's memory, `own_load`,
-  file calls without the ROM, and the original's time. SPO/OGE's `docs/library.md` describes
+  file calls without the ROM, the original's time, a menu before the game and a text reader. SPO/OGE's `docs/library.md` describes
   them, and the tools `dis.py`, `z80.h` and `leaks.py`.
 - `spooge.mk` has the build rules for all of these. The `Makefile` includes it.
 

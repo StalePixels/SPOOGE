@@ -43,6 +43,9 @@ Every run looks at the title, the colours and the two credit lines. No check use
 | `art-snap` | The operations with a mask for every picture, on four .z80 files: version 1 packed and plain, version 2 at 48K, version 3 at 128K with packed and plain pages. The memory of each one in its pages, and the loading screen from `0:6912`. |
 | `broken` | A .z80 with no `crc32` that is cut off, damaged or of another machine: the error names it, for each kind. Then a good one, with no masks. |
 | `library`, `library-pictures` | Each function of the library, in a game without pictures and in one with them: the original's bytes over the ends of pages, files of `gfx/own/` in their pages, the MMU slots and interrupts around `files_on` and `files_off`, and the pictures and frames of `spend_frame`, also when it is late. |
+| `optional` | A game with an optional second file. No module, and a module that is not on a WiFi network, with three versions of its firmware: the game starts, the size of the file is 0, and a read of it fails, while the files before and after it are right. With WiFi the file is downloaded. Then it is on the card, and the game does not connect. |
+| `optional-errors` | The same game with WiFi. No server, a refusal and a wrong CRC32 from the server are errors, and the download leaves nothing. A wrong file on the card is an error with no module too, and stays as it is. |
+| `menu-page`, `menu-bank` | `start_menu` and `text_reader`, in an 8K page and in a 16K bank. Each kind of item by its keys, with its variable and its row, and the colours of a value, under the longest name, a short one, and one that is too long. The reader at the first line, the last line, and lines that are wrapped. `README.TXT` present, absent, empty, too large, of the largest size with any bytes, in one line, and with new lines only. An optional original file that is missing, with no download. What the menu puts back. |
 | `tools` | `spooge.py lib add`: what it adds, and what it refuses. `dis.py`, `leaks.py` and `z80.h` on a small original. It needs no emulator, but a C compiler: `cc`, or the one in `CC`. |
 
 The operations are reads from every file, over the ends of pages, and `load_group`, `pictures_again`, `pic_get` and `load_palette` for two groups from two files. The checks compare the RAM, the Layer 2 bytes and the hardware palette with the bytes of the originals and with what the tools of the game say.
@@ -55,7 +58,7 @@ The operations are reads from every file, over the ends of pages, and `load_grou
 
 `main.c` is `src/main.c` of the games with pictures: the start-up, then the operations in `OPS.BIN`.
 
-`library.c` is `src/main.c` of the games with the library. `z80test.c` has small programs for `tools/z80.h`.
+`library.c` is `src/main.c` of the games with the library. `menu.c` and `menu_page.c` are `src/main.c` and the menu of the games with `start_menu`. Their runs use the steps of pinesy-harness, and not `probe.lua`. `z80test.c` has small programs for `tools/z80.h`.
 
 `nbnserver.py` is the server, with faults on request. Each job has its own, on a free port. `run.py` writes the port into the NEX in place of the one in `game.cfg`.
 

@@ -26,6 +26,7 @@ A number is decimal, or hexadecimal with `0x`. A comment has a line of its own t
 | `unpacked` | for a .z80 only: the size of the memory in it, `49152` at 48K or `131072` at 128K | `make` stops |
 | `page` | for a .z80 only: the first 8K page of RAM for that memory, from 48 | `make` stops |
 | `nbn_path` | the folder on the server that has the file | no download |
+| `optional` | `yes`: with no WiFi, the game starts without the file | `no` |
 
 A colour is one byte, `RRRGGGBB`.
 
@@ -71,3 +72,24 @@ With no `nbn_path` there is no download, and the player puts the file on the car
 The program downloads a file only when the card does not have it. It never overwrites an original file that is on the card, even a wrong one. The player gets an error and decides.
 
 During a download the file has the ending `.TMP`: `GAME.TAP` is `GAME.TMP` until it is complete and checked. The program does replace or delete a file with that name.
+
+## An optional file
+
+A file with `optional = yes` is one that the game can do without, such as a text with the instructions:
+
+```
+[file2]
+name = GUIDE.TXT
+size = 6380
+crc32 = 0x3C03C96B
+nbn_path = /a folder
+optional = yes
+```
+
+The program treats it as every other file, with one difference. When the file is not on the card and the Next has no WiFi, the game starts without it. No WiFi means that no module answers, or that the module is not on a network. The program tries again at the next start.
+
+With WiFi, a download that fails is an error, as for every file. A wrong file on the card is always an error. With no `nbn_path`, the game starts when the file is missing.
+
+At least one file must not be optional. The file with the loading screen must not be either.
+
+In the game, `orig_maps[1].size` is 0 when `[file2]` is not there, and every read of it returns `SPO_READ`. Do not use the file in `gfx/pictures.json` for a picture that the game always needs.

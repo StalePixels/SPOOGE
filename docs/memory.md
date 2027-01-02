@@ -16,7 +16,7 @@ This is the RAM after `boot_run` has returned. `src/spooge.h` has the names of t
 | 30 | | the start-up writes the loading screen here. Free after that, for data |
 | **31** | | free, for data or an 8K page of code |
 | **32 to 39** | 16 to 19 | free |
-| 40, 41 | 20 | the code of `boot` and `disk`. **Keep 41** while you use the calls of `disk.h` |
+| 40, 41 | 20 | the code of `boot` and `disk`. **Keep 41** while you use the calls of `disk.h`, and 40 until `start_menu` and `text_reader` of the library have finished |
 | 42 | | the index of the pictures. **Keep it** while you use `pic_get`, `load_group` or `load_palette` |
 | **43** | | free, for data or an 8K page of code |
 | **44 to 47** | 22, 23 | free |

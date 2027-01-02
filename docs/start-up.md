@@ -1,6 +1,6 @@
 # What the player sees
 
-`boot_run`, the first call in `src/main.c`, is the start-up. It returns when every original file is on the card, checked and open. This page has its screens in order, and the cause of each error.
+`boot_run`, the first call in `src/main.c`, is the start-up. It returns when every original file is on the card, checked and open. Only an [optional file](game-cfg.md#an-optional-file) can be missing. This page has its screens in order, and the cause of each error.
 
 ## The steps
 
@@ -23,7 +23,7 @@ Errors about a file start with its name:
 
 | Text | Cause |
 |---|---|
-| `GAME.TAP is missing` | The file is not in the folder of the NEX, and it has no `nbn_path`. |
+| `GAME.TAP is missing` | The file is not in the folder of the NEX, and it has no `nbn_path`. An optional file does not give this error. |
 | `GAME.TAP is the wrong size` | The size is not the `size` in `game.cfg`, or the file is empty. During a download: the server's file has another size. The program then saves nothing. |
 | `GAME.TAP is not the right file` | The size is right and the CRC32 is not the one in `game.cfg`. It is another version of the game, or the file is damaged. A download with this error is deleted. A file that was on the card stays. |
 | `GAME.TAP cannot be read` | The card gave an error, or the file is in too many pieces on it. `.DEFRAG GAME.TAP` in NextZXOS puts it in one piece. |
@@ -33,8 +33,8 @@ The others are about the download, the card or the NEX:
 
 | Text | Cause |
 |---|---|
-| `No answer from the WiFi module` | The Next has no WiFi module, or the module does not answer at 115200 baud. |
-| `Cannot connect to the server` | The Next is not on a WiFi network, the server is off, or `host` or `port` is wrong. |
+| `No answer from the WiFi module` | The Next has no WiFi module, or the module does not answer at 115200 baud. For an optional file, the game starts. |
+| `Cannot connect to the server` | The Next is not on a WiFi network, the server is off, or `host` or `port` is wrong. For an optional file with no WiFi network, the game starts. |
 | `The server does not have the file` | The server's answer was not a file. Compare `nbn_path` and `name` with the server. |
 | `The download stopped` | No more data came. |
 | `The data arrived damaged` | A block was wrong each time the program asked for it. |

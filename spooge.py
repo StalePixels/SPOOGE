@@ -4,7 +4,7 @@
 usage: spooge.py new GAMENAME FILENAME [FILENAME ...]
        spooge.py add FILENAME
        spooge.py lib list
-       spooge.py lib add FUNCTION [FUNCTION ...]
+       spooge.py lib add FUNCTION [FUNCTION ...] [--in PAGE]
 
 new makes the folder GAMENAME with a program in it. The program finds the
 original files on the SD card, checks them, and shows the original loading
@@ -18,7 +18,10 @@ original/. add writes the same settings as new.
 lib add copies functions of SPO/OGE's library to src/ of the game in the current
 folder, and adds them, and the functions of the framework that they call, to the
 game's file lists. lib list names them. docs/library.md describes each one.
+PAGE is a page or bank of the game, for the functions that are not in main
+memory. sp.py bank add makes one.
 """
+import glob
 import json
 import os
 import re
@@ -170,7 +173,15 @@ def library():
     return json.loads(read(os.path.join(LIBRARY, 'library.json')))
 
 
-def lib_add(names):
+def page_list(page):
+    """The file list of a page or bank that sp.py bank add made."""
+    names = re.findall(r'(?m)^SP_(?:BANK|PAGE)_NAMES :=(.*)$', read('banks.mk'))
+    if page not in ' '.join(names).split():
+        raise Failed(f"the game has no page or bank {page}. It has: {' '.join(' '.join(names).split())}")
+    return os.path.join('src', page, page + '.lst')
+
+
+def lib_add(names, page=None):
     """Checks everything first, so that a refusal changes nothing."""
     in_game()
     known, order, todo = library(), [], list(names)
@@ -181,7 +192,14 @@ def lib_add(names):
         if name not in order:
             order.append(name)
             todo += known[name].get('calls', [])
-    lists = {where: os.path.join('src', *path) for where, path in (('main', ('main.lst',)), ('disk', ('disk', 'disk.lst')))}
+    lists = {where: os.path.join('src', *path) for where, path in (
+        ('main', ('main.lst',)), ('disk', ('disk', 'disk.lst')), ('boot', ('boot', 'boot.lst')))}
+    paged = [name for name in order if 'page' in known[name]]
+    if paged:
+        if not page:
+            raise Failed(f'{paged[0]} goes in a page or a bank: give its name with --in. To make a page, run '
+                         f'{SUBMODULE}/tools/sp.py bank add NAME NUMBER --page')
+        lists.setdefault(page, page_list(page))
     old = {where: read(path) for where, path in lists.items()}
     lines, copies, framework = {where: [] for where in lists}, [], []
     for name in order:
@@ -190,18 +208,23 @@ def lib_add(names):
         if header and header not in read('spooge.mk'):
             raise Failed(f'{name}: spooge.mk of this game does not make {header}. Copy spooge.mk and tools/pack.py '
                          'from template/ of SPO/OGE, and add the header to .gitignore')
-        for where in lists:
-            for file in part.get(where, []):
+        for kind in ('main', 'disk', 'boot', 'page'):
+            where = page if kind == 'page' else kind
+            for file in part.get(kind, []):
                 copies.append(file)
                 line = file if where == 'main' else '../' + file
+                if kind == 'page':
+                    for other in sorted(glob.glob(os.path.join('src', '*', '*.lst'))):
+                        if other != lists[page] and line in read(other).split():
+                            raise Failed(f'{file} is in {other} already. Give that page or bank with --in')
                 if line not in old[where].split():
                     lines[where].append(line)
         copies += part.get('with', [])
-        framework += [f for f in part.get('framework', []) if f not in framework]
+        framework += [(f, page if 'page' in part else 'main') for f in part.get('framework', [])]
     def added(file):
         """Is this file from an earlier lib add? The game may have changed it. A
         header is in no list, but a file beside it is."""
-        entries = [os.path.normpath(os.path.join(folder, e)) for where, folder in (('main', ''), ('disk', 'disk'))
+        entries = [os.path.normpath(os.path.join('' if where == 'main' else where, e)) for where in lists
                    for e in old[where].split()]
         if file.endswith('.h'):
             return os.path.dirname(file) in map(os.path.dirname, entries)
@@ -216,8 +239,8 @@ def lib_add(names):
             raise Failed(f'{target} is there already, and is another file')
     sp = os.path.join(SUBMODULE, 'tools', 'sp.py')
     try:
-        for function in framework:
-            run([sys.executable, sp, 'lib', 'add', function, 'main'], '.')
+        for function, where in dict.fromkeys(framework):
+            run([sys.executable, sp, 'lib', 'add', function, where], '.')
     except Failed:
         for where, path in lists.items():
             write(path, old[where])
@@ -258,7 +281,11 @@ def main():
         elif args == ['lib', 'list']:
             print('\n'.join(library()))
         elif len(args) >= 3 and args[:2] == ['lib', 'add']:
-            lib_add(args[2:])
+            page = None
+            if len(args) >= 5 and args[-2] == '--in':
+                page = args.pop()
+                args.pop()
+            lib_add(args[2:], page)
         else:
             sys.exit(__doc__)
     except (Failed, config.ConfigError, OSError) as e:

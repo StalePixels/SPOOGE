@@ -7,5 +7,9 @@
   "own_load": {"main": ["own/own_load.c"], "disk": ["own/own_read.c"], "with": ["own/own.h"], "build": "src/disk/own.h"},
   "files_on": {"main": ["files/files.c"], "with": ["files/files.h"],
                "framework": ["sp_irq_save", "sp_irq_restore", "sp_mmu_slot_get", "sp_mmu_slot_map"]},
-  "spend_frame": {"main": ["spend/spend.c"], "with": ["spend/spend.h"], "framework": ["sp_video_is_60hz"]}
+  "spend_frame": {"main": ["spend/spend.c"], "with": ["spend/spend.h"], "framework": ["sp_video_is_60hz"]},
+  "text_screen": {"page": ["text_screen/text_put.c"], "boot": ["text_screen/text_screen.c"], "with": ["text_screen/text_screen.h"]},
+  "start_menu": {"page": ["start_menu/start_menu.c"], "with": ["start_menu/start_menu.h"], "calls": ["text_screen"]},
+  "text_reader": {"page": ["text_reader/text_reader.c"], "disk": ["text_reader/readme_load.c"],
+                  "with": ["text_reader/text_reader.h"], "calls": ["text_screen"], "framework": ["sp_frame_wait"]}
 }

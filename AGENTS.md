@@ -1,10 +1,13 @@
 # SPO/OGE
 
-A generator of ZX Spectrum Next projects that enhance a classic game. Everything a game needs is copied into it from `template/`. The game then has the framework as its only submodule and no link to this repository.
+A generator of ZX Spectrum Next projects that enhance a classic game. Everything a game needs is copied into it from `template/`. The game then has the framework as its only submodule and no link to this repository. `spooge.py upgrade` brings it to a later version.
 
 | Path | What it is |
 |---|---|
-| `spooge.py` | the generator: `new`, `add` and `lib` |
+| `spooge.py` | the generator: `new`, `add`, `lib` and `upgrade` |
+| `upgrade.py` | `spooge.py upgrade`, and the version line in a game's `Makefile` |
+| `VERSION` | the version of SPO/OGE |
+| `bases/` | the files of `template/` and `library/` in older versions, which `upgrade` merges from |
 | `docs/` | how to use SPO/OGE, for the person who makes a game. `README.md` has the order |
 | `Makefile` | gets the framework, in a clone or in an unpacked zip |
 | `template/src/` | the C code of a game: start-up in page `boot`, the original's files and pictures in page `disk` |
@@ -21,7 +24,10 @@ Read the framework's `AGENTS.md` before you change `template/src/`.
 
 - No picture, code or data of an original game goes into this repository or into a game's.
 - `lib/gitinit2gameshit` is a pinned dependency. Do not edit it.
-- `spooge.py` makes a game with `sp.py`, then changes its `Makefile` in three places: the include of `spooge.mk`, `-Isrc`, and the name of the file that the link writes. Keep it that small: `sp_upgrade.py` of the framework merges its own changes into that file. New build rules go in `spooge.mk`.
+- `spooge.py` makes a game with `sp.py`, then changes its `Makefile` in four places: the include of `spooge.mk`, `-Isrc`, the name of the file that the link writes, and the version line before the framework's. The version line is never in `spooge.mk`. Keep it that small: `sp_upgrade.py` of the framework merges its own changes into that file. New build rules go in `spooge.mk`.
+- Only D. changes `VERSION`.
+- Before you change a file of `template/` or `library/` for the first time after a version, copy it to the same path in `bases/VERSION/`, for example `bases/0.2.0/template/tools/pack.py`. For a new file, add its path to the list `bases/VERSION/absent`. Without this, `upgrade` takes the old text for a change of the game. `template/README.md`, `template/game.cfg` and `library/library.json` need no copy, because `upgrade` does not use them. A folder in `bases/` has only what is different in the state after it, so do not change or delete an older one.
+- `upgrade` changes the files that a game has from `library/`. It adds no new one, so a function that gets another file, or calls another function, needs code for that in `Upgrade.step`.
 - A failure of `spooge.py` leaves nothing behind. `new` works in a temporary folder and moves the finished game to its place.
 - `src/config.h`, `src/disk/pics.h` and `src/disk/regions.h` are the contract between the tools and the C code. Change both sides together. The program reads the flags and the record layouts of `pack.py` in `src/disk/disk.h` and `src/disk/group.c`.
 - `template/src/boot/snapshot.c` and `template/tools/originals.py` unpack a .z80 in the same way, and refuse the same files. Change both together.

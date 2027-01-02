@@ -26,7 +26,7 @@ make
 
 Put `build/debug/mygame.nex` and `GAME.TAP` in one folder on the SD card, and start the NEX.
 
-The game holds copies of all the code and tools, so you can change any of it, and a later version of SPO/OGE does not change your game.
+The game holds copies of all the code and tools, so you can change any of it. For a later version of SPO/OGE, [`spooge.py upgrade`](docs/upgrade.md) puts what is new into your game and keeps your changes.
 
 ## Let an agent do it
 
@@ -62,6 +62,7 @@ Read these in order for a first game:
 9. [New pictures](docs/new-pictures.md): replace the original's pictures completely.
 10. [The library](docs/library.md): functions to add to a game, and the tools for reading the original.
 11. [Build and share](docs/building.md): debug and release, and what goes on the card.
+12. [Upgrade a game](docs/upgrade.md): bring a game to a later version of SPO/OGE.
 
 ## Licence
 

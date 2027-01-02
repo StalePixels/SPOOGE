@@ -5,6 +5,7 @@ usage: spooge.py new GAMENAME FILENAME [FILENAME ...]
        spooge.py add FILENAME
        spooge.py lib list
        spooge.py lib add FUNCTION [FUNCTION ...] [--in PAGE]
+       spooge.py upgrade [--dry-run | --yes [--write-conflicts]]
 
 new makes the folder GAMENAME with a program in it. The program finds the
 original files on the SD card, checks them, and shows the original loading
@@ -20,6 +21,10 @@ folder, and adds them, and the functions of the framework that they call, to the
 game's file lists. lib list names them. docs/library.md describes each one.
 PAGE is a page or bank of the game, for the functions that are not in main
 memory. sp.py bank add makes one.
+upgrade brings the game in the current folder to the version of this SPO/OGE. It
+shows each change and asks before it writes. --dry-run only shows, and --yes does
+not ask. With a conflict, --yes writes nothing without --write-conflicts.
+docs/upgrade.md describes it.
 """
 import glob
 import json
@@ -35,17 +40,20 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, 'template')
 LIBRARY = os.path.join(HERE, 'library')
-SUBMODULE = 'lib/gitinit2gameshit'
-FRAMEWORK = os.path.join(HERE, SUBMODULE)
-SP = os.path.join(FRAMEWORK, 'tools', 'sp.py')
+UPGRADE = ([], ['--dry-run'], ['--yes'], ['--yes', '--write-conflicts'], ['--write-conflicts', '--yes'])
 PAGES = (('boot', 40), ('disk', 41))
+MAKEFILE_EDITS = (
+    ('\n# banks.mk has rules of its own', '\ninclude spooge.mk\n\n# banks.mk has rules of its own'),
+    ('\t-I$(SP_LIB_ABS)/src ', '\t-Isrc -I$(SP_LIB_ABS)/src '),
+    ('\n$(OUT_DIR)/$(NAME).nex: ', '\n$(SPOOGE_LINKED): '))
 sys.path.insert(1, os.path.join(TEMPLATE, 'tools'))
 import config  # noqa: E402
 import originals  # noqa: E402
+import upgrade  # noqa: E402
+from upgrade import SUBMODULE, Failed  # noqa: E402
 
-
-class Failed(Exception):
-    pass
+FRAMEWORK = os.path.join(HERE, SUBMODULE)
+SP = os.path.join(FRAMEWORK, 'tools', 'sp.py')
 
 
 def run(argv, cwd):
@@ -127,10 +135,9 @@ def make_game(name, folder, files, cfg):
         shutil.copytree(os.path.join(TEMPLATE, part), os.path.join(game, part), dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('__pycache__', '.DS_Store'))
     shutil.copy(os.path.join(TEMPLATE, 'spooge.mk'), game)
-    edit(os.path.join(game, 'Makefile'), (
-        ('\n# banks.mk has rules of its own', '\ninclude spooge.mk\n\n# banks.mk has rules of its own'),
-        ('\t-I$(SP_LIB_ABS)/src ', '\t-Isrc -I$(SP_LIB_ABS)/src '),
-        ('\n$(OUT_DIR)/$(NAME).nex: ', '\n$(SPOOGE_LINKED): ')))
+    path = os.path.join(game, 'Makefile')
+    edit(path, MAKEFILE_EDITS)
+    write(path, upgrade.set_marker(read(path), upgrade.marker(upgrade.version())))
     for source, target in (('gitignore', '.gitignore'), ('AGENTS.md', 'AGENTS.md')):
         path = os.path.join(game, target)
         write(path, read(path).rstrip('\n') + '\n' + read(os.path.join(TEMPLATE, source)))
@@ -206,8 +213,7 @@ def lib_add(names, page=None):
         part = known[name]
         header = part.get('build')
         if header and header not in read('spooge.mk'):
-            raise Failed(f'{name}: spooge.mk of this game does not make {header}. Copy spooge.mk and tools/pack.py '
-                         'from template/ of SPO/OGE, and add the header to .gitignore')
+            raise Failed(f'{name}: spooge.mk of this game does not make {header}. Run spooge.py upgrade first')
         for kind in ('main', 'disk', 'boot', 'page'):
             where = page if kind == 'page' else kind
             for file in part.get(kind, []):
@@ -286,6 +292,9 @@ def main():
                 page = args.pop()
                 args.pop()
             lib_add(args[2:], page)
+        elif args[:1] == ['upgrade'] and args[1:] in UPGRADE:
+            in_game()
+            sys.exit(upgrade.upgrade('--dry-run' in args, '--yes' in args, '--write-conflicts' in args))
         else:
             sys.exit(__doc__)
     except (Failed, config.ConfigError, OSError) as e:

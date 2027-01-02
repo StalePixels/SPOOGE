@@ -1,0 +1,16 @@
+library/files/files.c
+library/files/files.h
+library/orig/orig.h
+library/orig/orig16.c
+library/orig/orig8.c
+library/orig/orig_copy.c
+library/orig/orig_memory.c
+library/orig/orig_window.c
+library/own/own.h
+library/own/own_load.c
+library/own/own_read.c
+library/spend/spend.c
+library/spend/spend.h
+template/tools/dis.py
+template/tools/leaks.py
+template/tools/z80.h

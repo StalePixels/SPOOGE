@@ -1,0 +1,8 @@
+library/start_menu/start_menu.c
+library/start_menu/start_menu.h
+library/text_reader/readme_load.c
+library/text_reader/text_reader.c
+library/text_reader/text_reader.h
+library/text_screen/text_put.c
+library/text_screen/text_screen.c
+library/text_screen/text_screen.h

@@ -70,7 +70,7 @@ if (own_load(OWN_TITLE, 60) != SPO_OK)      /* gfx/own/title.bin, to pages 60 an
 
 Nothing of the original may be in these files. `tools/leaks.py` looks for it.
 
-A game from an earlier SPO/OGE needs the new `spooge.mk` and `tools/pack.py` from `template/` first, and `/src/disk/own.h` in its `.gitignore`. `lib add` says so. [Data of your own](own-data.md) has another way, for data that you read in parts.
+A game from SPO/OGE 0.1.0 needs [`spooge.py upgrade`](upgrade.md) first. `lib add` says so. [Data of your own](own-data.md) has another way, for data that you read in parts.
 
 ## File calls without the ROM
 

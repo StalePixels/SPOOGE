@@ -602,6 +602,200 @@ def tools(j):
     call('z80.h', 0, 'right', [os.path.join(j.folder, 'z80test')], j.folder)
 
 
+def tree(folder):
+    """{path: bytes} of a game, without the framework, git and the build."""
+    out = {}
+    for d, dirs, files in os.walk(folder):
+        dirs[:] = [n for n in dirs if n not in ('lib', '.git', 'build', '__pycache__')]
+        for f in files:
+            out[os.path.relpath(os.path.join(d, f), folder)] = read(os.path.join(d, f))
+    return out
+
+
+def older(game, state):
+    """Gives a new game the files of an older state, and takes out the version line."""
+    now = spooge.upgrade.states()[-1]
+    for path in now.files():
+        target, old = os.path.join(game, spooge.upgrade.in_game(path)), state.read(path)
+        if path in spooge.upgrade.PARTS:
+            write(target, read(target).replace(now.read(path).encode(), old.encode()))
+        elif path.startswith('template/') and old is None:
+            os.remove(target)
+        elif path.startswith('template/'):
+            write(target, old.encode())
+    path = os.path.join(game, 'Makefile')
+    write(path, re.sub(rb'(?m)^# SPOOGE .*\n', b'', read(path)))
+
+
+def upgrade(j):
+    """spooge.py upgrade, with no emulator."""
+    def call(what, status, says, argv, cwd, tool=SPOOGE, **more):
+        done = subprocess.run([sys.executable, tool, *argv], cwd=cwd, capture_output=True, text=True, **more)
+        out = done.stdout + done.stderr
+        j.check(what, done.returncode == status and all(s in out for s in says), f'exit {done.returncode}, {out.strip()}')
+        return out
+
+    def change(game, path, f):
+        path = os.path.join(game, path)
+        write(path, f(read(path)))
+
+    def copy(name, source):
+        folder = os.path.join(j.folder, name, 'one')
+        os.makedirs(os.path.dirname(folder))
+        shutil.copytree(source, folder, symlinks=True)
+        return folder
+
+    line = b'\n# SPOOGE 0.2.0: '
+    up = ['upgrade', '--yes']
+    above = os.path.join(j.folder, 'new')
+    os.makedirs(above)
+    write(os.path.join(above, 'ONE.BIN'), b'12345')
+    command([sys.executable, SPOOGE, 'new', 'one', 'ONE.BIN'], above)
+    new = os.path.join(above, 'one')
+    fresh = tree(new)
+    makefile = fresh['Makefile'].split(b'\n')
+    at = next(i for i, text in enumerate(makefile) if text.startswith(b'# SPOOGE 0.2.0: '))
+    j.check("the version line is before the framework's", makefile[at + 1].startswith(b'# gitinit2gameshit '), makefile[:6])
+    call('a new game is current', 0, ['is at SPO/OGE 0.2.0. Nothing to do'], up, new)
+    call('a wrong option', 1, ['usage'], ['upgrade', '--write-conflicts'], new)
+    call('upgrade outside a game', 1, ['not a game'], up, above)
+
+    olds = [s for s in spooge.upgrade.states() if s.version == '0.1.0']
+    for n, state in enumerate(olds, 1):
+        game = copy(f'plain{n}', new)
+        older(game, state)
+        before = tree(game)
+        call(f'state {n}: --dry-run', 0, ['0.1.0 -> 0.2.0', 'Nothing was written'], ['upgrade', '--dry-run'], game)
+        call(f'state {n}: the answer is no', 1, ['Nothing was written'], ['upgrade'], game, input='n\n')
+        j.check(f'state {n}: nothing changed', tree(game) == before)
+        call(f'state {n}: the answer is yes', 0, ['is at SPO/OGE 0.2.0'], ['upgrade'], game, input='y\n')
+        now = tree(game)
+        j.same(f'state {n}: the files of a new game', sorted(f for f in {*now, *fresh} if now.get(f) != fresh.get(f)), [])
+        j.check(f'state {n}: a tool can run', os.access(os.path.join(game, 'tools', 'pack.py'), os.X_OK))
+        call(f'state {n}: a second run', 0, ['Nothing to do'], up, game)
+        j.check(f'state {n}: which changes nothing', tree(game) == now)
+
+    game = copy('merge', new)
+    older(game, olds[0])
+    command([sys.executable, SPOOGE, 'lib', 'add', 'orig8'], game)
+    change(game, 'tools/config.py', lambda t: t + b'# mine\n')
+    change(game, 'src/boot/boot.lst', lambda t: t + b'mine.c\n')
+    change(game, '.gitignore', lambda t: t.replace(b'# The original files.', b'/mine/\n\n# The original files.'))
+    change(game, 'AGENTS.md', lambda t: t.replace(b'finished PNGs.', b'finished PNGs of mine.') + b'\n## Mine\n\nText.\n')
+    change(game, 'src/main.c', lambda t: b'/* mine */\n' + t)
+    change(game, 'src/orig/orig8.c', lambda t: t + b'/* mine */\n')
+    change(game, 'game.cfg', lambda t: t.replace(b'title = one', b'title = mine'))
+    os.remove(os.path.join(game, 'tools', 'masks.py'))
+    before = tree(game)
+    call('changes that merge', 0, ['tools/masks.py is not in the game', 'is at SPO/OGE 0.2.0'], up, game)
+    now = tree(game)
+    j.same('a changed tool', now['tools/config.py'], fresh['tools/config.py'] + b'# mine\n')
+    j.same('a changed list', sorted(now['src/boot/boot.lst'].split()), sorted(fresh['src/boot/boot.lst'].split() + [b'mine.c']))
+    j.check('.gitignore', b'/src/disk/own.h\n' in now['.gitignore'] and b'/mine/\n' in now['.gitignore'], now['.gitignore'])
+    j.same('AGENTS.md', now['AGENTS.md'], fresh['AGENTS.md'].replace(b'finished PNGs.', b'finished PNGs of mine.') + b'\n## Mine\n\nText.\n')
+    for path in ('src/main.c', 'src/orig/orig8.c', 'game.cfg', 'README.md', 'gfx/pictures.json'):
+        j.check(f'{path} is as it was', now[path] == before[path])
+    j.check('a deleted file stays deleted', 'tools/masks.py' not in now)
+    j.check('no other library function', not any(p.startswith('src/own/') for p in now))
+
+    game = copy('conflict', new)
+    older(game, olds[1])
+    was, will = (s.read('template/src/spooge.h').splitlines() for s in (olds[1], spooge.upgrade.states()[-1]))
+    lost = next(text for text in was if text not in will).encode()
+    change(game, 'src/spooge.h', lambda t: t.replace(lost, lost + b' /* mine */'))
+    before = tree(game)
+    call('a conflict in --dry-run', 0, ['with conflicts at src/spooge.h:', '/* mine */'], ['upgrade', '--dry-run'], game)
+    call('a conflict with --yes', 1, ['has conflicts at src/spooge.h:', 'Nothing was written'], up, game)
+    j.check('a conflict writes nothing', tree(game) == before)
+    call('--write-conflicts', 0, ['stays at SPO/OGE 0.1.0'], [*up, '--write-conflicts'], game)
+    j.check('the conflict is in the file', b'<<<<<<< yours' in read(os.path.join(game, 'src', 'spooge.h')))
+    j.check('the version is the old one', b'\n# SPOOGE 0.1.0: ' in read(os.path.join(game, 'Makefile')))
+    before = tree(game)
+    call('upgrade with the conflict still there', 1, ['is not finished', 'src/spooge.h:'], up, game)
+    j.check('which changes nothing', tree(game) == before)
+    change(game, 'src/spooge.h', lambda t: re.sub(rb'(?s)<<<<<<< yours\n.*?=======\n(.*?)>>>>>>> [^\n]*\n', rb'\1', t))
+    call('upgrade after the conflict', 0, ['is at SPO/OGE 0.2.0'], up, game)
+    now = tree(game)
+    j.same('which ends at the files of a new game', sorted(f for f in {*now, *fresh} if now.get(f) != fresh.get(f)), [])
+
+    game = copy('own', new)
+    older(game, olds[1])
+    write(os.path.join(game, 'gfx', 'own', 'mine.bin'), b'1')
+    change(game, 'Makefile', lambda t: t + b'# gfx/own/mine.bin\n')
+    before = tree(game)
+    says = ['Files: gfx/own/mine.bin\n', 'Move them', f"Makefile:{before['Makefile'].count(10)}"]
+    for what, argv in (('--dry-run', ['upgrade', '--dry-run']), ('--yes', up), ('--write-conflicts', [*up, '--write-conflicts'])):
+        call(f'gfx/own/ with {what}', 1, says, argv, game)
+        j.check('which writes nothing', tree(game) == before)
+    os.rename(os.path.join(game, 'gfx', 'own'), os.path.join(game, 'data'))
+    call('after the move', 0, ['is at SPO/OGE 0.2.0'], up, game)
+
+    game = copy('ahead', new)
+    change(game, 'Makefile', lambda t: re.sub(rb'(?m)^# SPOOGE .*\n', b'', t))
+    write(os.path.join(game, 'gfx', 'own', 'mine.bin'), b'1')
+    change(game, 'AGENTS.md', lambda t: t.replace(b'has data of our own', b'has data of mine'))
+    want = dict(tree(game), Makefile=fresh['Makefile'])
+    call('a game that has everything new', 0, ['is at SPO/OGE 0.2.0'], up, game)
+    j.check('only the version line is new', tree(game) == want)
+
+    # SPO/OGE in a folder with no git and no framework, then at a later version
+    other = os.path.join(j.folder, 'unpacked')
+    for part in ('bases', 'library', 'template'):
+        shutil.copytree(os.path.join(TOP, part), os.path.join(other, part), ignore=shutil.ignore_patterns('__pycache__'))
+    for part in ('VERSION', 'spooge.py', 'upgrade.py'):
+        shutil.copy(os.path.join(TOP, part), other)
+    tool = os.path.join(other, 'spooge.py')
+    game = copy('nogit', new)
+    older(game, olds[0])
+    call('SPO/OGE with no git', 0, ['is at SPO/OGE 0.2.0'], up, game, tool)
+    j.check('the files of a new game', tree(game) == fresh)
+    write(os.path.join(other, 'VERSION'), b'0.3.0\n')
+    for path in ('library/orig/orig8.c', 'template/tools/pack.py'):
+        write(os.path.join(other, 'bases', '0.2.0', path), read(os.path.join(other, path)))
+        change(other, path, lambda t: t + b'\n\n\n\nnew\n')
+    write(os.path.join(other, 'bases', '0.2.0', 'absent'), b'template/tools/extra.py\n')
+    write(os.path.join(other, 'template', 'tools', 'extra.py'), b'extra\n')
+    for name, at in (('later', '0.2.0'), ('steps', '0.1.0')):
+        game = copy(name, new)
+        if at == '0.1.0':
+            older(game, olds[1])
+        command([sys.executable, SPOOGE, 'lib', 'add', 'orig8'], game)
+        change(game, 'src/orig/orig8.c', lambda t: b'/* mine */\n' + t)
+        call(f'from {at} to 0.3.0', 0, ['is at SPO/OGE 0.3.0'], up, game, tool)
+        j.same('a changed library function gets the new lines', read(os.path.join(game, 'src/orig/orig8.c')),
+               b'/* mine */\n' + read(os.path.join(other, 'library/orig/orig8.c')))
+        j.check('and the tools do too', read(os.path.join(game, 'tools/pack.py')) == read(os.path.join(other, 'template/tools/pack.py'))
+                and read(os.path.join(game, 'tools/extra.py')) == b'extra\n')
+    call('a game that is newer than SPO/OGE', 1, ['Use a newer SPO/OGE'], up, game)
+
+    # the framework's own tool, on a Makefile of framework 0.1.1
+    sp_upgrade = spooge.upgrade.framework_tool()
+    results = []
+    for order in ('framework first', 'SPO/OGE first'):
+        game = copy(order.split()[0], new)
+        older(game, olds[1])
+        path = os.path.join(game, 'Makefile')
+        write(path, sp_upgrade.makefile_0_1_1('one', 'nex', '0.1.1').encode())
+        spooge.edit(path, spooge.MAKEFILE_EDITS)
+        tools = [('lib/gitinit2gameshit/tools/sp_upgrade.py', ['--yes'], b'\n# gitinit2gameshit 0.3.0: '), (SPOOGE, up, line)]
+        for tool, argv, says in tools if order == 'framework first' else tools[::-1]:
+            call(f'{order}: {os.path.basename(tool)}', 0, [], argv, game, tool)
+            j.same(f'{order}: one line of each tool', read(path).count(says), 1)
+        results.append(tree(game))
+        for tool, argv, _ in tools:
+            call(f'{order}: {os.path.basename(tool)} again', 0, ['Nothing to do'], argv, game, tool)
+        j.check(f'{order}: which changes nothing', tree(game) == results[-1])
+    j.same('each order gives the same game', sorted(f for f in results[0] if results[0][f] != results[1].get(f)), [])
+    j.check('which has the Makefile of a new one', results[0]['Makefile'] == fresh['Makefile'])
+
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        builds = [os.path.join(j.folder, name, 'one') for name in ('new', 'plain1', 'plain2', 'plain3')]
+        list(pool.map(lambda folder: command(['make'], folder), builds))
+    nexes = [read(os.path.join(folder, 'build', 'debug', 'one.nex')) for folder in builds]
+    for n, nex in enumerate(nexes[1:], 1):
+        j.check(f'state {n}: the NEX of a new game', nex == nexes[0])
+
+
 def snapshots(j, refused):
     """What spooge.py and the tools of a game do with a .z80."""
     originals = data.originals_tool
@@ -1295,7 +1489,7 @@ JOBS = {
     'othersize': othersize, 'noserver': noserver, 'nomodule': nomodule, 'own': own,
     'art-tape': pictures_job('tape', 'art'), 'blank-tape': pictures_job('tape', 'blank'),
     'art-disk': pictures_job('disk', 'art'), 'art-snap': pictures_job('snap', 'art'), 'broken': broken,
-    'library': library_job('lib'), 'library-pictures': library_job('libpics'), 'tools': tools,
+    'library': library_job('lib'), 'library-pictures': library_job('libpics'), 'tools': tools, 'upgrade': upgrade,
     'optional': extra, 'optional-errors': extra_errors,
     'menu-page': menu_job('menupage'), 'menu-bank': menu_job('menubank'),
     'generator': generator,

@@ -777,7 +777,7 @@ def upgrade(j):
         path = os.path.join(game, 'Makefile')
         write(path, sp_upgrade.makefile_0_1_1('one', 'nex', '0.1.1').encode())
         spooge.edit(path, spooge.MAKEFILE_EDITS)
-        tools = [('lib/gitinit2gameshit/tools/sp_upgrade.py', ['--yes'], b'\n# gitinit2gameshit 0.3.0: '), (SPOOGE, up, line)]
+        tools = [('lib/gitinit2gameshit/tools/sp_upgrade.py', ['--yes'], b'\n# gitinit2gameshit ' + read(os.path.join(TOP, 'lib/gitinit2gameshit/VERSION')).strip() + b': '), (SPOOGE, up, line)]
         for tool, argv, says in tools if order == 'framework first' else tools[::-1]:
             call(f'{order}: {os.path.basename(tool)}', 0, [], argv, game, tool)
             j.same(f'{order}: one line of each tool', read(path).count(says), 1)

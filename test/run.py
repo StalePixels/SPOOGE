@@ -65,10 +65,10 @@ class Game:
     """A game from spooge.py, with changes to its game.cfg, and its build."""
 
     def __init__(self, name, files, settings=(), pictures=False, own_main=False, add=(),
-                 tables=data.TABLES):
+                 tables=data.TABLES, library=False):
         self.name, self.files = name, [*files, *add]
         self.settings, self.pictures, self.own_main, self.add = settings, pictures, own_main, add
-        self.tables = tables
+        self.tables, self.library = tables, library
         self.folder = os.path.join(RUNS, 'games', name, name)
         self.lock = threading.Lock()
         self.stages = {}
@@ -121,6 +121,13 @@ class Game:
             self.cfg_set(*setting)
         if self.pictures:
             write(os.path.join(self.folder, 'gfx', 'pictures.json'), data.tables_text(self.tables).encode())
+        if self.library:
+            for name, content in OWN_FILES.items():
+                write(os.path.join(self.folder, 'gfx', 'own', name), content)
+            command([sys.executable, SPOOGE, 'lib', 'add', *spooge.library()], self.folder)
+            for function in ('sp_irq_im2_on', 'sp_irq_isr'):
+                command([sys.executable, 'lib/gitinit2gameshit/tools/sp.py', 'lib', 'add', function, 'main'], self.folder)
+            shutil.copy(os.path.join(HERE, 'library.c'), os.path.join(self.folder, 'src', 'main.c'))
         if self.own_main:
             shutil.copy(os.path.join(HERE, 'main.c'), os.path.join(self.folder, 'src', 'main.c'))
         self.make()
@@ -174,6 +181,9 @@ def place(pieces):
     return ' '.join(f'{offset}:{length}' for offset, length in pieces)
 
 
+# gfx/own/ of the games with the library
+OWN_FILES = {'small.bin': bytes(range(1, 101)), 'big-file.bin': bytes((i * 7 + (i >> 8)) & 255 for i in range(20000))}
+
 GAMES = {g.name: g for g in (
     # as spooge.py makes it
     Game('own', [TAP]),
@@ -190,6 +200,8 @@ GAMES = {g.name: g for g in (
         ('file1', 'size', ''), ('file1', 'crc32', ''), ('loading', 'place', f'0:{data.SCREEN}'),
         *((f'file{n}', 'page', page) for n, page in enumerate((130, 136, 142, 148), 1))],
          pictures=True, own_main=True, tables=data.SNAPSHOT_TABLES),
+    Game('lib', [TAP], library=True),
+    Game('libpics', [TAP, DSK], [('loading', 'place', f'{data.TAP_SCREEN}:{data.SCREEN}')], pictures=True, library=True),
     # the server of game.cfg as spooge.py writes it
     Game('live', list(LIVE), [*((f'file{n}', 'nbn_path', path) for n, (path, _) in enumerate(LIVE.values(), 1)),
                               ('loading', 'file', 2), ('loading', 'place', f'{LIVE_SCREEN}:{data.SCREEN}')]),
@@ -459,6 +471,69 @@ def generator(j):
     j.check('a game with no download has no network code', b'_sp_esp_' not in read(own.map))
     j.check('a game with a download has it', b'_sp_esp_' in read(GAMES['get'].build().map))
     snapshots(j, refused)
+
+
+def tools(j):
+    """spooge.py lib add, dis.py, leaks.py and z80.h, with no emulator."""
+    def call(what, status, says, argv, cwd):
+        done = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
+        j.check(what, done.returncode == status and says in done.stdout + done.stderr,
+                f'exit {done.returncode}, {(done.stdout + done.stderr).strip()}')
+
+    above = os.path.join(j.folder, 'game')
+    os.makedirs(above)
+    code = bytes.fromhex('cd0a80 dd360512 18fe 00 dd34ff c9')        # at 0x8000: a call, a loop, and a subroutine
+    secret = bytes((i * i * 7 + i * 3 + 5) & 255 for i in range(64))
+    write(os.path.join(above, 'ONE.BIN'), b'12345' + code + secret)
+    command([sys.executable, SPOOGE, 'new', 'one', 'ONE.BIN'], above)
+    game = os.path.join(above, 'one')
+
+    def sources():
+        return {os.path.relpath(os.path.join(d, f), game): read(os.path.join(d, f))
+                for d, _, files in os.walk(os.path.join(game, 'src')) for f in files}
+    lib = [sys.executable, SPOOGE, 'lib']
+    before = sources()
+    call('lib add refuses a name that is not there', 1, 'has no function nothing', [*lib, 'add', 'orig8', 'nothing'], game)
+    write(os.path.join(game, 'src', 'orig', 'orig8.c'), b'mine')
+    call('lib add refuses a file that is there', 1, 'is there already', [*lib, 'add', 'orig8'], game)
+    os.remove(os.path.join(game, 'src', 'orig', 'orig8.c'))
+    j.check('a refusal changes nothing', sources() == before)
+    call('lib add outside a game', 1, 'not a game', [*lib, 'add', 'orig8'], above)
+    call('lib list', 0, 'orig8\n', [*lib, 'list'], above)
+    call('lib add', 0, 'orig/orig8.c: new', [*lib, 'add', 'orig8'], game)
+    main = read(os.path.join(game, 'src', 'main.lst')).decode().split()
+    j.check('the list has the function and what it calls', {'orig/orig8.c', 'orig/orig_memory.c'} <= set(main), main)
+    once = sources()
+    call('lib add again', 0, 'in the game already', [*lib, 'add', 'orig8'], game)
+    j.check('which changes nothing', sources() == once)
+    path = os.path.join(game, 'src', 'orig', 'orig8.c')
+    write(path, read(path) + b'/* mine */\n')
+    call('lib add of another one keeps a changed file', 0, 'orig16.c: new', [*lib, 'add', 'orig16'], game)
+    j.check('the changed file is there', read(path).endswith(b'/* mine */\n'))
+
+    dis = [sys.executable, 'tools/dis.py']
+    call('dis.py with no block', 1, 'give a --block', dis, game)
+    call('dis.py', 0, '5 instructions, 13 bytes', [*dis, '--block', f'5:{len(code)}:0x8000', '8000'], game)
+    listing = read(os.path.join(game, 'build', 'map', 'code.lst')).decode()
+    for line in ('call $800a', 'ld (ix+5),$12', 'L8007:  ; from 8007', 'no code 8009-8009 (1)', 'L800a:  ; from 8000',
+                 'inc (ix-1)'):
+        j.check(f'the listing has {line}', line in listing, listing)
+
+    nex = os.path.join(j.folder, 'some.nex')
+    leaks = [sys.executable, 'tools/leaks.py']
+    call('leaks.py with no NEX', 1, 'no NEX', leaks, game)
+    write(nex, bytes(200) + secret[:15] + bytes(50))
+    call('leaks.py with nothing of the original', 0, 'nothing of the original', [*leaks, nex], game)
+    write(nex, bytes(200) + secret[10:26])
+    call('leaks.py finds 16 bytes', 1, 'the first at 200 from 29', [*leaks, nex], game)
+    write(nex, b'')
+    write(os.path.join(game, 'docs', 'map.md'), secret)
+    call('leaks.py finds them in a file for git', 1, 'docs/map.md', [*leaks, nex], game)
+
+    shutil.copy(os.path.join(HERE, 'z80test.c'), j.folder)
+    command([os.environ.get('CC', 'cc'), '-Wall', '-Wextra', '-Werror', '-O2', '-I', os.path.join(game, 'tools'), 'z80test.c',
+             '-o', 'z80test'], j.folder)
+    call('z80.h', 0, 'right', [os.path.join(j.folder, 'z80test')], j.folder)
 
 
 def snapshots(j, refused):
@@ -801,6 +876,37 @@ def pictures_job(game, variant):
     return job
 
 
+def library_job(game):
+    """test/library.c: each function of the library."""
+    def job(j):
+        g = GAMES[game].build()
+        j.card(game, {name: read(ORIGINALS[name]) for name in g.files})
+        j.run('library', 'off done', network=False)
+        ram = read(os.path.join(j.out, 'pages.bin'))
+
+        def page(n, length):
+            return ram[(n - data.PAGES[0]) * data.PAGE:][:length]
+        original = read(ORIGINALS[g.files[0]])[:20000]
+        out = list(struct.unpack_from('<B3s2H300s6sB3s4s4sBB4sBBIBBIBB', page(223, 400)))
+        names = ('orig_read', 'orig8', 'orig16', 'orig16 over the end of a page', 'orig_copy', 'ORIG in a window',
+                 'MMU7 is put back', 'own_load, and a number that is not there', 'files_on maps the ROM and pages 10, 11',
+                 'an inner files_off does nothing', 'own_load between them', 'and no interrupt', 'files_off puts all back',
+                 'and the interrupts')
+        want = [0, bytes(original[i] for i in (0, 8191, 8192)), original[8191] | original[8192] << 8,
+                original[16383] | original[16384] << 8, original[8100:8400], original[8189:8195], 1, bytes((0, 0, 8)),
+                bytes((255, 255, 10, 11)), bytes((255, 255, 10, 11)), 0, 1, bytes((70, 71, 72, 73)), 1]
+        for name, got, right in zip(names, out, want):
+            j.same(name, got, right)
+        hz60, length, pictures, ticks, left, late_pictures, late_ticks = out[len(want):]
+        j.same('a frame of 48K', length, 69888 * 5 // 6 if hz60 else 69888)
+        j.same('spend_frame: pictures, frames, and the rest', (pictures, ticks, left), (3, 3, 100))
+        j.same('spend_frame when it is late: pictures and frames', (late_pictures, late_ticks), (3, 5))
+        for name, first in (('small.bin', 60), ('big-file.bin', 61), ('small.bin', 65)):
+            j.check(f'{name} at page {first}', page(first, len(OWN_FILES[name])) == OWN_FILES[name])
+        j.card_same('the card is as it was')
+    return job
+
+
 def broken(j):
     """A .z80 with no CRC32 in game.cfg that cannot be unpacked, then a good one."""
     g = GAMES['snap'].build()
@@ -874,6 +980,7 @@ JOBS = {
     'othersize': othersize, 'noserver': noserver, 'nomodule': nomodule, 'own': own,
     'art-tape': pictures_job('tape', 'art'), 'blank-tape': pictures_job('tape', 'blank'),
     'art-disk': pictures_job('disk', 'art'), 'art-snap': pictures_job('snap', 'art'), 'broken': broken,
+    'library': library_job('lib'), 'library-pictures': library_job('libpics'), 'tools': tools,
     'generator': generator,
 }
 

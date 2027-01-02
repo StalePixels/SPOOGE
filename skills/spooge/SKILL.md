@@ -128,7 +128,7 @@ Read the second half of [references/screen.md](references/screen.md). First meas
 - **One table of pages** in one header of the game, with everything that uses a page above 23: code banks, the memory of a .z80, regions, groups, buffers, tables.
 - **Code stays in RAM.** The NEX loads every bank at the start, and nothing writes over one.
 - **All 2 MB are there to be used.** Pages 96 to 223 keep things in RAM that would otherwise load again. The game then needs a 2 MB Next: add `--nex-2mb` as the doc says, and tell the user. A game that fits in 1 MB stays there.
-- **What only one scene needs stays on the card**, in the NEX after the program, and loads when the scene starts. `SPOOGE/docs/own-data.md` shows how.
+- **What only one scene needs stays on the card**, in the NEX after the program, and loads when the scene starts. `own_load` in `SPOOGE/docs/library.md` does this.
 - **Give two things the same pages only when they are never needed together.** If a common thing loads again on each change of scene because something wrote over it, give it pages of its own.
 - `lib/gitinit2gameshit/tools/sp.py size` shows how full each bank is, and `sp.py audit` finds a call between banks that cannot work. `make` does not compare the pages of your code with those in `gfx/pictures.json`: compare them yourself.
 

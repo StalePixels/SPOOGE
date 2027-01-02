@@ -79,5 +79,5 @@ The work is finished when all of this is true:
 
 - Each **Finished** line in `SKILL.md` is true, or the report says why it is not.
 - `make release` gives no warning.
-- No file that git would take, and no part of the NEX, has data, text or a picture of the original. Search the NEX for some texts of the game and for a row of bytes from several pictures, to prove it.
+- No file that git would take, and no part of the NEX, has data, text or a picture of the original. `tools/leaks.py` proves it, for the NEX and for git. Give it the unpacked form of data that is packed in the NEX too.
 - The user has the report, and the first commit is theirs to make.

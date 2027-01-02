@@ -1,0 +1,11 @@
+{
+  "orig_memory": {"main": ["orig/orig_memory.c"], "with": ["orig/orig.h"]},
+  "orig8": {"main": ["orig/orig8.c"], "calls": ["orig_memory"], "framework": ["sp_peek"]},
+  "orig16": {"main": ["orig/orig16.c"], "calls": ["orig_memory"], "framework": ["sp_peekw"]},
+  "orig_copy": {"main": ["orig/orig_copy.c"], "calls": ["orig_memory"], "framework": ["sp_mmu_slot_get", "sp_mmu_slot_map"]},
+  "orig_window": {"main": ["orig/orig_window.c"], "calls": ["orig_memory"], "framework": ["sp_mmu_slot_map"]},
+  "own_load": {"main": ["own/own_load.c"], "disk": ["own/own_read.c"], "with": ["own/own.h"], "build": "src/disk/own.h"},
+  "files_on": {"main": ["files/files.c"], "with": ["files/files.h"],
+               "framework": ["sp_irq_save", "sp_irq_restore", "sp_mmu_slot_get", "sp_mmu_slot_map"]},
+  "spend_frame": {"main": ["spend/spend.c"], "with": ["spend/spend.h"], "framework": ["sp_video_is_60hz"]}
+}

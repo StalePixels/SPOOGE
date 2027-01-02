@@ -60,7 +60,8 @@ Read these in order for a first game:
 7. [Memory](docs/memory.md): the page plan, more banks, and 2 MB.
 8. [Data of your own](docs/own-data.md): data that stays in the NEX until the game needs it.
 9. [New pictures](docs/new-pictures.md): replace the original's pictures completely.
-10. [Build and share](docs/building.md): debug and release, and what goes on the card.
+10. [The library](docs/library.md): functions to add to a game, and the tools for reading the original.
+11. [Build and share](docs/building.md): debug and release, and what goes on the card.
 
 ## Licence
 

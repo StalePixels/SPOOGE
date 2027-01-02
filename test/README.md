@@ -42,6 +42,8 @@ Every run looks at the title, the colours and the two credit lines. No check use
 | `art-tape`, `blank-tape` | The operations with and without masks, and the loading screen in one piece in the TAP. |
 | `art-snap` | The operations with a mask for every picture, on four .z80 files: version 1 packed and plain, version 2 at 48K, version 3 at 128K with packed and plain pages. The memory of each one in its pages, and the loading screen from `0:6912`. |
 | `broken` | A .z80 with no `crc32` that is cut off, damaged or of another machine: the error names it, for each kind. Then a good one, with no masks. |
+| `library`, `library-pictures` | Each function of the library, in a game without pictures and in one with them: the original's bytes over the ends of pages, files of `gfx/own/` in their pages, the MMU slots and interrupts around `files_on` and `files_off`, and the pictures and frames of `spend_frame`, also when it is late. |
+| `tools` | `spooge.py lib add`: what it adds, and what it refuses. `dis.py`, `leaks.py` and `z80.h` on a small original. It needs no emulator, but a C compiler: `cc`, or the one in `CC`. |
 
 The operations are reads from every file, over the ends of pages, and `load_group`, `pictures_again`, `pic_get` and `load_palette` for two groups from two files. The checks compare the RAM, the Layer 2 bytes and the hardware palette with the bytes of the originals and with what the tools of the game say.
 
@@ -52,6 +54,8 @@ The operations are reads from every file, over the ends of pages, and `load_grou
 `data.py` writes the synthetic original files, with the memory of each .z80, the tables of pictures, a PNG for every picture, and the operations with the bytes that they must leave.
 
 `main.c` is `src/main.c` of the games with pictures: the start-up, then the operations in `OPS.BIN`.
+
+`library.c` is `src/main.c` of the games with the library. `z80test.c` has small programs for `tools/z80.h`.
 
 `nbnserver.py` is the server, with faults on request. Each job has its own, on a free port. `run.py` writes the port into the NEX in place of the one in `game.cfg`.
 

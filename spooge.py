@@ -3,6 +3,8 @@
 
 usage: spooge.py new GAMENAME FILENAME [FILENAME ...]
        spooge.py add FILENAME
+       spooge.py lib list
+       spooge.py lib add FUNCTION [FUNCTION ...]
 
 new makes the folder GAMENAME with a program in it. The program finds the
 original files on the SD card, checks them, and shows the original loading
@@ -13,7 +15,11 @@ writes its size and CRC32 in game.cfg. For a .z80 snapshot it also writes the
 size of the memory in it, and the RAM pages for that memory.
 add adds an original file to the game in the current folder. The file must be in
 original/. add writes the same settings as new.
+lib add copies functions of SPO/OGE's library to src/ of the game in the current
+folder, and adds them, and the functions of the framework that they call, to the
+game's file lists. lib list names them. docs/library.md describes each one.
 """
+import json
 import os
 import re
 import shutil
@@ -25,6 +31,7 @@ import zlib
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, 'template')
+LIBRARY = os.path.join(HERE, 'library')
 SUBMODULE = 'lib/gitinit2gameshit'
 FRAMEWORK = os.path.join(HERE, SUBMODULE)
 SP = os.path.join(FRAMEWORK, 'tools', 'sp.py')
@@ -154,9 +161,81 @@ def new(name, files):
     print(f'{name}: run make in it. game.cfg has the settings')
 
 
-def add(name):
+def in_game():
     if not os.path.isfile('game.cfg') or not os.path.isfile('spooge.mk'):
         raise Failed("this is not a game's folder: game.cfg or spooge.mk is missing")
+
+
+def library():
+    return json.loads(read(os.path.join(LIBRARY, 'library.json')))
+
+
+def lib_add(names):
+    """Checks everything first, so that a refusal changes nothing."""
+    in_game()
+    known, order, todo = library(), [], list(names)
+    while todo:
+        name = todo.pop(0)
+        if name not in known:
+            raise Failed(f"the library has no function {name}. It has: {' '.join(known)}")
+        if name not in order:
+            order.append(name)
+            todo += known[name].get('calls', [])
+    lists = {where: os.path.join('src', *path) for where, path in (('main', ('main.lst',)), ('disk', ('disk', 'disk.lst')))}
+    old = {where: read(path) for where, path in lists.items()}
+    lines, copies, framework = {where: [] for where in lists}, [], []
+    for name in order:
+        part = known[name]
+        header = part.get('build')
+        if header and header not in read('spooge.mk'):
+            raise Failed(f'{name}: spooge.mk of this game does not make {header}. Copy spooge.mk and tools/pack.py '
+                         'from template/ of SPO/OGE, and add the header to .gitignore')
+        for where in lists:
+            for file in part.get(where, []):
+                copies.append(file)
+                line = file if where == 'main' else '../' + file
+                if line not in old[where].split():
+                    lines[where].append(line)
+        copies += part.get('with', [])
+        framework += [f for f in part.get('framework', []) if f not in framework]
+    def added(file):
+        """Is this file from an earlier lib add? The game may have changed it. A
+        header is in no list, but a file beside it is."""
+        entries = [os.path.normpath(os.path.join(folder, e)) for where, folder in (('main', ''), ('disk', 'disk'))
+                   for e in old[where].split()]
+        if file.endswith('.h'):
+            return os.path.dirname(file) in map(os.path.dirname, entries)
+        return file in entries
+
+    new = []
+    for file in copies:
+        target = os.path.join('src', file)
+        if not os.path.lexists(target):
+            new.append(file)
+        elif not added(file) and read(target) != read(os.path.join(LIBRARY, file)):
+            raise Failed(f'{target} is there already, and is another file')
+    sp = os.path.join(SUBMODULE, 'tools', 'sp.py')
+    try:
+        for function in framework:
+            run([sys.executable, sp, 'lib', 'add', function, 'main'], '.')
+    except Failed:
+        for where, path in lists.items():
+            write(path, old[where])
+        raise
+    for file in new:
+        os.makedirs(os.path.dirname(os.path.join('src', file)), exist_ok=True)
+        shutil.copy(os.path.join(LIBRARY, file), os.path.join('src', file))
+        print(f'src/{file}: new')
+    for where, path in lists.items():
+        if lines[where]:
+            write(path, read(path).rstrip('\n') + '\n' + '\n'.join(lines[where]) + '\n')
+            print(f"{path}: {' '.join(lines[where])}")
+    if not new and not any(lines.values()):
+        print(f"{' '.join(names)}: in the game already")
+
+
+def add(name):
+    in_game()
     text = read('game.cfg')
     cfg = config.Config(text)
     count = cfg.count
@@ -176,6 +255,10 @@ def main():
             new(args[1], args[2:])
         elif len(args) == 2 and args[0] == 'add':
             add(args[1])
+        elif args == ['lib', 'list']:
+            print('\n'.join(library()))
+        elif len(args) >= 3 and args[:2] == ['lib', 'add']:
+            lib_add(args[2:])
         else:
             sys.exit(__doc__)
     except (Failed, config.ConfigError, OSError) as e:

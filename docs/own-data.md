@@ -2,7 +2,8 @@
 
 Your game can have pictures, maps or music that are not in the original. Small data goes in a bank, with the framework's [`sp.py asset add`](https://github.com/StalePixels/gitinit2gameshit/blob/main/docs/tools.md#sppy-asset-add), and is in RAM from the start.
 
-Data that the game needs only at times can stay on the card, inside the NEX. It goes after the program, where `.nexload` does not load it, and the game reads a part when it needs one. SPO/OGE keeps its masks and palettes there in the same way. This page shows how to put your data beside them.
+Data that the game needs only at times can stay on the card, inside the NEX. It goes after the program, where `.nexload` does not load it, and the game reads a part when it needs one. SPO/OGE keeps its masks and palettes there in the same way.
+For whole files, use [`own_load`](library.md#data-of-your-own) of the library: put them in `gfx/own/`, and there is no `Makefile` to change. This page shows the other way, for data that the game reads in parts or finds through a table of its own.
 
 Nothing of the original may be in this data.
 

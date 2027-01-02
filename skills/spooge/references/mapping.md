@@ -11,13 +11,7 @@ The map says where each thing is in the original file, how to decode it, and how
 
 In a disk image, sector numbers and sizes can differ from track to track, and a file is in pieces. Find sectors by the ids in the track headers.
 
-Use a Z80 disassembler. z88dk's image has one:
-
-```
-docker run --rm -v "$PWD:/w" -w /w z88dk/z88dk:latest z88dk-dis -mz80 -o 0x8000 build/map/block.bin
-```
-
-It shows 00 for a byte at address 0xFFFF, whatever is there. Read that byte from the file.
+`tools/dis.py` of the project lists the code of a block, followed from its entry points. `SPOOGE/docs/library.md` describes it. Do not write another disassembler.
 
 Extracted blocks and listings are parts of the original. Keep them in `build/` or `original/`, which git ignores.
 
